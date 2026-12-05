@@ -161,6 +161,43 @@ export const BLOCK_WORDS = {
   ],
 };
 
+/** 게임 A — 짝 맞추기: 난이도 대신 주제별 한국어 어휘. 모든 주제에서 10문제씩 출제. */
+export const MATCH_TOPICS = {
+  fruit: [
+    ['사과','apple','🍎'], ['바나나','banana','🍌'], ['포도','grapes','🍇'],
+    ['딸기','strawberry','🍓'], ['수박','watermelon','🍉'], ['파인애플','pineapple','🍍'],
+    ['복숭아','peach','🍑'], ['체리','cherries','🍒'], ['레몬','lemon','🍋'],
+    ['귤','tangerine','🍊'], ['배','pear','🍐'], ['키위','kiwi','🥝'],
+  ],
+  animals: [
+    ['고양이','cat','🐱'], ['강아지','puppy','🐶'], ['토끼','rabbit','🐰'],
+    ['곰','bear','🐻'], ['돼지','pig','🐷'], ['소','cow','🐮'],
+    ['양','sheep','🐑'], ['말','horse','🐴'], ['코끼리','elephant','🐘'],
+    ['원숭이','monkey','🐒'], ['펭귄','penguin','🐧'], ['거북이','turtle','🐢'],
+  ],
+  movies: [
+    ['영화관','cinema','🎦'], ['영화표','movie ticket','🎟️'], ['팝콘','popcorn','🍿'],
+    ['감독','director','🎬'], ['배우','actor','🎭'], ['카메라','camera','📹'],
+    ['대본','script','📜'], ['조명','lighting','💡'], ['트로피','trophy','🏆'],
+    ['필름','film','🎞️'], ['촬영','filming','🎥'],
+  ],
+  music: [
+    ['노래','song','🎵'], ['가수','singer','🎤'], ['피아노','piano','🎹'],
+    ['기타','guitar','🎸'], ['드럼','drums','🥁'], ['바이올린','violin','🎻'],
+    ['트럼펫','trumpet','🎺'], ['색소폰','saxophone','🎷'], ['헤드폰','headphones','🎧'],
+    ['악보','sheet music','🎼'], ['스피커','speaker','🔊'], ['음반','record','💿'],
+  ],
+  home: [
+    ['집','house','🏠'], ['문','door','🚪'], ['창문','window','🪟'],
+    ['침대','bed','🛏️'], ['의자','chair','🪑'], ['소파','sofa','🛋️'],
+    ['욕조','bathtub','🛁'], ['변기','toilet','🚽'], ['거울','mirror','🪞'],
+    ['열쇠','key','🔑'], ['텔레비전','television','📺'], ['전등','lamp','💡'],
+  ],
+};
+for (const topic of Object.keys(MATCH_TOPICS)) {
+  MATCH_TOPICS[topic] = MATCH_TOPICS[topic].map(([ko, en, pic]) => ({ ko, en, pic }));
+}
+
 /** Three reviewed vocabulary levels; emoji follow the existing picture style. */
 export const MATCH_LEVELS = {
   beginner: MATCH_ITEMS.filter(x => ['사과','꽃','포도','우유','빵','개','새','나무','집','책','달','해'].includes(x.ko)),
