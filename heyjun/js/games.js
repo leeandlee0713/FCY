@@ -6,6 +6,7 @@ import { decompose, preview, recipe, isVowel, CHO, JUNG } from './hangul.js';
 import { store, loadBest, recordResult } from './store.js';
 
 const ROUND = 10;
+const MATCH_ROUND = 20;
 
 // ── 한국어 음성(브라우저 내장 음성 합성) ──────────────────────────
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
@@ -38,27 +39,30 @@ const scopeNote = (id) => id === 'sentence' ? bi('문장 만들기 기록은 이
   ? bi('기록은 내 계정에 저장됩니다.', 'Your record is saved to your account.')
   : bi('기록은 이 기기에만 저장됩니다. 로그인하면 계정에 저장됩니다.', 'Saved on this device only. Log in to keep it on your account.'));
 
-function bestLine(best) {
+function bestLine(best, id) {
   if (!best) return `<p class="muted">${bi('아직 기록이 없습니다.', 'No record yet.')}</p>`;
-  return `<p class="muted">${bi(`최고 기록 ${best.score}/${ROUND} · 최고 연속 정답 ${best.streak}`, `Best ${best.score}/${ROUND} · best streak ${best.streak}`)}</p>`;
+  const koScore = id === 'match' ? `${best.score}개 정답` : `${best.score}/${ROUND}`;
+  const enScore = id === 'match' ? `${best.score} correct` : `${best.score}/${ROUND}`;
+  return `<p class="muted">${bi(`최고 기록 ${koScore} · 최고 연속 정답 ${best.streak}`, `Best ${enScore} · best streak ${best.streak}`)}</p>`;
 }
-function topBar(i, score, streak) {
-  return `<div class="game-top"><span>${bi(`문제 ${i + 1} / ${ROUND}`, `Question ${i + 1} of ${ROUND}`)}</span>
+function topBar(i, score, streak, total = ROUND) {
+  return `<div class="game-top"><span>${bi(`문제 ${i + 1} / ${total}`, `Question ${i + 1} of ${total}`)}</span>
     <span>${bi(`정답 ${score}`, 'correct')} · ${bi(`연속 ${streak}`, 'streak')}</span></div>
-    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${ROUND}" aria-valuenow="${i}" aria-label="진행도"><i style="width:${(i / ROUND) * 100}%"></i></div>`;
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${i}" aria-label="진행도"><i style="width:${(i / total) * 100}%"></i></div>`;
 }
 const nextBtn = (last) => `<button class="btn btn-primary btn-lg" data-act="next">${last ? bi('결과 보기', 'See result') : bi('다음 문제', 'Next')}</button>`;
 
 async function showResult(root, id, { score, bestStreak }, restart) {
+  const total = id === 'match' ? MATCH_ROUND : ROUND;
   root.innerHTML = `<div class="loading">${bi('기록 저장 중…', 'Saving…')}</div>`;
   const { best, isNew, saved } = await recordResult(id, { score, streak: bestStreak });
-  const msg = score === ROUND ? bi('완벽해요!', 'Perfect!') : score >= 7 ? bi('잘했어요!', 'Well done!') : bi('좋은 연습이었어요.', 'Good practice. Try again!');
+  const msg = score === total ? bi('완벽해요!', 'Perfect!') : score >= Math.ceil(total * 0.7) ? bi('잘했어요!', 'Well done!') : bi('좋은 연습이었어요.', 'Good practice. Try again!');
   root.innerHTML = `<div class="card result" tabindex="-1">
     <h2>${msg}</h2>
-    <p class="score">${score} <span class="en">/ ${ROUND}</span></p>
+    <p class="score">${score} <span class="en">/ ${total}</span></p>
     <p>${bi(`이번 판 최고 연속 정답 ${bestStreak}`, `Best streak this round: ${bestStreak}`)}</p>
     ${isNew ? `<p class="notice notice-ok">★ ${bi('새 최고 기록입니다!', 'New best record!')}</p>` : ''}
-    ${bestLine(best)}
+    ${bestLine(best, id)}
     <p class="small muted">${saved ? scopeNote(id) : bi('기록을 저장하지 못했습니다.', 'The record could not be saved.')}</p>
     <div class="btn-row">
       <button class="btn btn-primary btn-lg" data-act="again">${bi('다시 하기', 'Play again')}</button>
@@ -71,12 +75,13 @@ async function showResult(root, id, { score, bestStreak }, restart) {
 async function startScreen(root, id, extraHtml, startLabel = bi('시작하기', 'Start')) {
   const g = GAMES[id];
   const best = await loadBest(id);
+  const total = id === 'match' ? MATCH_ROUND : ROUND;
   root.innerHTML = `<div class="card stack">
     <div class="card-icon" aria-hidden="true">${g.icon}</div>
     <h2>${bi(g.ko, g.en)}</h2>
     <p>${g.desc}<br><span class="en" lang="en">${g.descEn}</span></p>
-    <p class="muted">${bi(`한 판은 ${ROUND}문제이고 시간 제한이 없습니다.`, `${ROUND} questions per round. No time limit.`)}</p>
-    ${bestLine(best)}<p class="small muted">${scopeNote(id)}</p>
+    <p class="muted">${bi(`한 판은 ${total}문제이고 시간 제한이 없습니다.`, `${total} questions per round. No time limit.`)}</p>
+    ${bestLine(best, id)}<p class="small muted">${scopeNote(id)}</p>
     ${extraHtml || `<div class="btn-row"><button class="btn btn-primary btn-lg" data-act="start">${startLabel}</button></div>`}
   </div>`;
 }
@@ -91,20 +96,20 @@ const LEVEL_GUIDES = {
 };
 const levelButtons = (game) => `<p><strong>${bi('레벨을 선택하세요', 'Choose a level')}</strong></p><p class="small muted">${bi('블록 조립 기록은 모든 레벨을 합산합니다.', 'Block records combine all levels.')}</p><div class="stack">${[['beginner','초급','Beginner'],['intermediate','중급','Intermediate'],['advanced','고급','Advanced']].map(([key,ko,en],i)=>`<button class="btn btn-primary btn-lg level-choice" data-level="${key}"><span>${bi(ko,en)}</span><small>${bi(...LEVEL_GUIDES[game][i])}</small></button>`).join('')}</div>`;
 const MATCH_CATEGORIES = [['fruit','🍎','과일','Fruits'],['animals','🐰','동물','Animals'],['movies','🎬','영화','Movies'],['music','🎵','음악','Music'],['home','🏠','집','Home']];
-const matchButtons = () => `<p><strong>${bi('주제를 선택하세요', 'Choose a topic')}</strong></p><p class="small muted">${bi('각 주제에서 10문제를 풀어요. 기존 최고 기록은 유지됩니다.', '10 questions per topic. Existing best score is preserved.')}</p><div class="stack">${MATCH_CATEGORIES.map(([key,icon,ko,en])=>`<button class="btn btn-primary btn-lg level-choice" data-topic="${key}"><span>${icon} ${bi(ko,en)}</span><small>${bi('주제별 그림 단어 · 10문제', 'Picture vocabulary · 10 questions')}</small></button>`).join('')}</div>`;
+const matchButtons = () => `<p><strong>${bi('주제를 선택하세요', 'Choose a topic')}</strong></p><p class="small muted">${bi('각 주제에서 20문제를 풀어요. 이전 10문제 기록도 정답 수로 보존됩니다.', '20 questions per topic. Previous 10-question best scores are kept.')}</p><div class="stack">${MATCH_CATEGORIES.map(([key,icon,ko,en])=>`<button class="btn btn-primary btn-lg level-choice" data-topic="${key}"><span>${icon} ${bi(ko,en)}</span><small>${bi('주제별 그림 단어 · 20문제', 'Picture vocabulary · 20 questions')}</small></button>`).join('')}</div>`;
 async function playMatch(root) {
   await startScreen(root, 'match', matchButtons());
   root.querySelectorAll('[data-topic]').forEach(b => b.onclick = () => run(b.dataset.topic));
   function run(topic) {
     const pool = MATCH_TOPICS[topic];
-    const questions = shuffle(pool).slice(0, ROUND);
+    const questions = shuffle(pool).slice(0, MATCH_ROUND);
     let i = 0, score = 0, streak = 0, bestStreak = 0;
     const ask = () => {
       const item = questions[i];
       const n = i < 3 ? 2 : i < 6 ? 3 : 4;
       const distractors = pool.filter(x => x.ko !== item.ko);
       const options = shuffle([item, ...shuffle(distractors).slice(0, n - 1)]);
-      root.innerHTML = `${topBar(i, score, streak)}
+      root.innerHTML = `${topBar(i, score, streak, MATCH_ROUND)}
         <div class="prompt-card"><p class="muted">${bi('이 단어의 그림은?', 'Which picture matches this word?')}</p>
           <div class="prompt-word" lang="ko">${esc(item.ko)}</div></div>
         <div class="choices ${n === 2 ? 'two' : ''}" role="group" aria-label="그림 선택지">
@@ -124,9 +129,9 @@ async function playMatch(root) {
           root.querySelector('.feedback').innerHTML = (right
             ? `<p class="notice notice-ok">✓ ${bi('정답이에요!', 'Correct!')} <strong lang="ko">${esc(item.ko)}</strong> = ${esc(item.en)} ${item.pic}</p>`
             : `<p class="notice notice-bad">✗ ${bi('아쉬워요.', 'Not quite.')} ${bi(`정답은 ${item.pic} <strong>${esc(item.ko)}</strong>입니다.`, `The answer is ${esc(item.en)}.`)}
-               ${bi(`고른 그림 ${picked.pic}은 "${esc(picked.ko)}"예요.`, `You picked ${esc(picked.en)}.`)}</p>`) + nextBtn(i === ROUND - 1);
+               ${bi(`고른 그림 ${picked.pic}은 "${esc(picked.ko)}"예요.`, `You picked ${esc(picked.en)}.`)}</p>`) + nextBtn(i === MATCH_ROUND - 1);
           const nb = root.querySelector('[data-act=next]');
-          nb.onclick = () => { i++; if (i < ROUND) ask(); else showResult(root, 'match', { score, bestStreak }, () => playMatch(root)); };
+          nb.onclick = () => { i++; if (i < MATCH_ROUND) ask(); else showResult(root, 'match', { score, bestStreak }, () => playMatch(root)); };
           nb.focus();
         };
       });
