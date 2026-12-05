@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MATCH_TOPICS, BLOCK_WORDS } from '../js/content.js';
 
-test('five matching topics each have exactly twenty unique Korean / English / picture pairs', () => {
-  assert.deepEqual(Object.keys(MATCH_TOPICS), ['fruit','animals','movies','music','home']);
+test('four matching topics each have exactly twenty unique Korean / English / picture pairs', () => {
+  assert.deepEqual(Object.keys(MATCH_TOPICS), ['fruit','animals','movies','home']);
   for (const [topic, words] of Object.entries(MATCH_TOPICS)) {
     assert.equal(words.length, 20, topic);
     for (const prop of ['ko', 'en', 'pic']) {

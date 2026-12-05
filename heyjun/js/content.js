@@ -190,15 +190,6 @@ export const MATCH_TOPICS = {
     ['박수','applause','👏'], ['안경','glasses','👓'], ['의상','costume','👗'],
     ['상영기','projector','📽️'], ['공포영화','horror movie','👻'],
   ],
-  music: [
-    ['노래','song','🎵'], ['가수','singer','🎤'], ['피아노','piano','🎹'],
-    ['기타','guitar','🎸'], ['드럼','drums','🥁'], ['바이올린','violin','🎻'],
-    ['트럼펫','trumpet','🎺'], ['색소폰','saxophone','🎷'], ['헤드폰','headphones','🎧'],
-    ['악보','sheet music','🎼'], ['스피커','speaker','🔊'], ['음반','record','💿'],
-    ['플루트','flute','🪈'], ['아코디언','accordion','🪗'], ['마라카스','maracas','🪇'],
-    ['밴조','banjo','🪕'], ['라디오','radio','📻'], ['종','bell','🔔'],
-    ['마이크','microphone','🎙️'], ['춤','dance','💃'],
-  ],
   home: [
     ['집','house','🏠'], ['문','door','🚪'], ['창문','window','🪟'],
     ['침대','bed','🛏️'], ['의자','chair','🪑'], ['소파','sofa','🛋️'],
