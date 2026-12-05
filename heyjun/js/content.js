@@ -199,6 +199,16 @@ export const MATCH_TOPICS = {
     ['빗자루','broom','🧹'], ['빨래바구니','laundry basket','🧺'], ['접시','plate','🍽️'],
     ['컴퓨터','computer','💻'], ['주전자','teapot','🫖'],
   ],
+  school: [
+    ['학교','school','🏫'], ['선생님','teacher','👩‍🏫'], ['학생','student','🧑‍🎓'],
+    ['교과서','textbook','📘'], ['공책','notebook','📓'], ['연필','pencil','✏️'],
+    ['볼펜','pen','🖊️'], ['책가방','school bag','🎒'], ['자','ruler','📏'],
+    ['가위','scissors','✂️'], ['종','bell','🔔'], ['시험','exam','📝'],
+    ['미술','art','🎨'], ['과학','science','🧪'], ['수학','math','🔢'],
+    ['체육','physical education','⚽'], ['급식','school lunch','🍱'], ['현미경','microscope','🔬'],
+    ['졸업','graduation','🎓'], ['시간표','timetable','📅'],
+  ],
+
 };
 for (const topic of Object.keys(MATCH_TOPICS)) {
   MATCH_TOPICS[topic] = MATCH_TOPICS[topic].map(([ko, en, pic]) => ({ ko, en, pic }));

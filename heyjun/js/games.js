@@ -95,7 +95,7 @@ const LEVEL_GUIDES = {
   ],
 };
 const levelButtons = (game) => `<p><strong>${bi('레벨을 선택하세요', 'Choose a level')}</strong></p><p class="small muted">${bi('블록 조립 기록은 모든 레벨을 합산합니다.', 'Block records combine all levels.')}</p><div class="stack">${[['beginner','초급','Beginner'],['intermediate','중급','Intermediate'],['advanced','고급','Advanced']].map(([key,ko,en],i)=>`<button class="btn btn-primary btn-lg level-choice" data-level="${key}"><span>${bi(ko,en)}</span><small>${bi(...LEVEL_GUIDES[game][i])}</small></button>`).join('')}</div>`;
-const MATCH_CATEGORIES = [['fruit','🍎','과일','Fruits'],['animals','🐰','동물','Animals'],['movies','🎬','영화','Movies'],['home','🏠','집','Home']];
+const MATCH_CATEGORIES = [['fruit','🍎','과일','Fruits'],['animals','🐰','동물','Animals'],['movies','🎬','영화','Movies'],['home','🏠','집','Home'],['school','🏫','학교','School']];
 const matchButtons = () => `<p><strong>${bi('주제를 선택하세요', 'Choose a topic')}</strong></p><p class="small muted">${bi('각 주제에서 20문제를 풀어요. 이전 10문제 기록도 정답 수로 보존됩니다.', '20 questions per topic. Previous 10-question best scores are kept.')}</p><div class="stack">${MATCH_CATEGORIES.map(([key,icon,ko,en])=>`<button class="btn btn-primary btn-lg level-choice" data-topic="${key}"><span>${icon} ${bi(ko,en)}</span><small>${bi('주제별 그림 단어 · 20문제', 'Picture vocabulary · 20 questions')}</small></button>`).join('')}</div>`;
 async function playMatch(root) {
   await startScreen(root, 'match', matchButtons());
