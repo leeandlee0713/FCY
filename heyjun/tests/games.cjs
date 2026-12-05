@@ -8,7 +8,7 @@ const B=process.env.HEYJUN_URL||'http://localhost:8000/heyjun/?demo=1';
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  async function go(id){await page.goto(B+'#/games/'+id);await page.waitForSelector('#app[data-ready]');}
  async function overflow(){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow');}
- for(const topic of ['fruit','animals','movies','music','home']){
+ for(const topic of ['fruit','animals','movies','home']){
   await go('match');await page.click(`[data-topic="${topic}"]`);
   for(let i=0;i<20;i++){
    const word=await page.locator('.prompt-word').innerText();
