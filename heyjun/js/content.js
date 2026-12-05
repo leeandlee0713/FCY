@@ -161,37 +161,52 @@ export const BLOCK_WORDS = {
   ],
 };
 
-/** 게임 A — 짝 맞추기: 난이도 대신 주제별 한국어 어휘. 모든 주제에서 10문제씩 출제. */
+/** 게임 A — 한글 짝 맞추기: 주제별 고유 단어 20개, 한 판 20문제. */
 export const MATCH_TOPICS = {
   fruit: [
-    ['사과','apple','🍎'], ['바나나','banana','🍌'], ['포도','grapes','🍇'],
-    ['딸기','strawberry','🍓'], ['수박','watermelon','🍉'], ['파인애플','pineapple','🍍'],
-    ['복숭아','peach','🍑'], ['체리','cherries','🍒'], ['레몬','lemon','🍋'],
-    ['귤','tangerine','🍊'], ['배','pear','🍐'], ['키위','kiwi','🥝'],
+    ['사과','apple','🍎'], ['청사과','green apple','🍏'], ['배','pear','🍐'],
+    ['귤','tangerine','🍊'], ['레몬','lemon','🍋'], ['라임','lime','🍋‍🟩'],
+    ['바나나','banana','🍌'], ['수박','watermelon','🍉'], ['포도','grapes','🍇'],
+    ['딸기','strawberry','🍓'], ['블루베리','blueberries','🫐'], ['멜론','melon','🍈'],
+    ['체리','cherries','🍒'], ['복숭아','peach','🍑'], ['망고','mango','🥭'],
+    ['파인애플','pineapple','🍍'], ['코코넛','coconut','🥥'], ['키위','kiwi','🥝'],
+    ['아보카도','avocado','🥑'], ['올리브','olive','🫒'],
   ],
   animals: [
     ['고양이','cat','🐱'], ['강아지','puppy','🐶'], ['토끼','rabbit','🐰'],
     ['곰','bear','🐻'], ['돼지','pig','🐷'], ['소','cow','🐮'],
     ['양','sheep','🐑'], ['말','horse','🐴'], ['코끼리','elephant','🐘'],
     ['원숭이','monkey','🐒'], ['펭귄','penguin','🐧'], ['거북이','turtle','🐢'],
+    ['사자','lion','🦁'], ['호랑이','tiger','🐯'], ['여우','fox','🦊'],
+    ['판다','panda','🐼'], ['기린','giraffe','🦒'], ['얼룩말','zebra','🦓'],
+    ['뱀','snake','🐍'], ['문어','octopus','🐙'],
   ],
   movies: [
     ['영화관','cinema','🎦'], ['영화표','movie ticket','🎟️'], ['팝콘','popcorn','🍿'],
     ['감독','director','🎬'], ['배우','actor','🎭'], ['카메라','camera','📹'],
-    ['대본','script','📜'], ['조명','lighting','💡'], ['트로피','trophy','🏆'],
-    ['필름','film','🎞️'], ['촬영','filming','🎥'],
+    ['대본','script','📜'], ['조명','lighting','💡'], ['상','award','🏆'],
+    ['필름','film','🎞️'], ['촬영','filming','🎥'], ['관객','audience','👥'],
+    ['좌석','seat','💺'], ['포스터','poster','🖼️'], ['음향','sound','🔊'],
+    ['박수','applause','👏'], ['안경','glasses','👓'], ['의상','costume','👗'],
+    ['상영기','projector','📽️'], ['공포영화','horror movie','👻'],
   ],
   music: [
     ['노래','song','🎵'], ['가수','singer','🎤'], ['피아노','piano','🎹'],
     ['기타','guitar','🎸'], ['드럼','drums','🥁'], ['바이올린','violin','🎻'],
     ['트럼펫','trumpet','🎺'], ['색소폰','saxophone','🎷'], ['헤드폰','headphones','🎧'],
     ['악보','sheet music','🎼'], ['스피커','speaker','🔊'], ['음반','record','💿'],
+    ['플루트','flute','🪈'], ['아코디언','accordion','🪗'], ['마라카스','maracas','🪇'],
+    ['밴조','banjo','🪕'], ['라디오','radio','📻'], ['종','bell','🔔'],
+    ['마이크','microphone','🎙️'], ['춤','dance','💃'],
   ],
   home: [
     ['집','house','🏠'], ['문','door','🚪'], ['창문','window','🪟'],
     ['침대','bed','🛏️'], ['의자','chair','🪑'], ['소파','sofa','🛋️'],
     ['욕조','bathtub','🛁'], ['변기','toilet','🚽'], ['거울','mirror','🪞'],
     ['열쇠','key','🔑'], ['텔레비전','television','📺'], ['전등','lamp','💡'],
+    ['벽시계','wall clock','🕰️'], ['화분','potted plant','🪴'], ['샤워기','shower','🚿'],
+    ['빗자루','broom','🧹'], ['빨래바구니','laundry basket','🧺'], ['접시','plate','🍽️'],
+    ['컴퓨터','computer','💻'], ['주전자','teapot','🫖'],
   ],
 };
 for (const topic of Object.keys(MATCH_TOPICS)) {
