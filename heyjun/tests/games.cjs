@@ -10,7 +10,7 @@ const B=process.env.HEYJUN_URL||'http://localhost:8000/heyjun/?demo=1';
  async function overflow(){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow');}
  for(const topic of ['fruit','animals','movies','music','home']){
   await go('match');await page.click(`[data-topic="${topic}"]`);
-  for(let i=0;i<10;i++){
+  for(let i=0;i<20;i++){
    const word=await page.locator('.prompt-word').innerText();
    const en=await page.evaluate(async([w,t])=>(await import('./js/content.js')).MATCH_TOPICS[t].find(x=>x.ko===w).en,[word,topic]);
    assert.equal(await page.locator('.choice').count(),i<3?2:i<6?3:4);
@@ -25,9 +25,9 @@ const B=process.env.HEYJUN_URL||'http://localhost:8000/heyjun/?demo=1';
    await overflow();assert.match(await page.locator('.feedback').innerText(),i===1?/✗/:/✓/);
    await page.click('[data-act=next]');
   }
-  await page.waitForSelector('.result');assert.match(await page.locator('.score').innerText(),/^9/);
+  await page.waitForSelector('.result');assert.match(await page.locator('.score').innerText(),/^19/);
   await page.click('[data-act=again]');await page.waitForSelector('[data-topic=home]');
-  console.log('PASS match',topic,'10 questions + replay + overflow');
+  console.log('PASS match',topic,'20 questions + replay + overflow');
  }
  for(const level of ['beginner','intermediate','advanced']){
   await go('blocks');await page.click(`[data-level="${level}"]`);
