@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MATCH_TOPICS, BLOCK_WORDS } from '../js/content.js';
 
-test('five matching topics each have ten or more unique Korean / English / picture pairs', () => {
+test('five matching topics each have exactly twenty unique Korean / English / picture pairs', () => {
   assert.deepEqual(Object.keys(MATCH_TOPICS), ['fruit','animals','movies','music','home']);
   for (const [topic, words] of Object.entries(MATCH_TOPICS)) {
-    assert.ok(words.length >= 10, topic);
+    assert.equal(words.length, 20, topic);
     for (const prop of ['ko', 'en', 'pic']) {
       assert.equal(new Set(words.map(w => w[prop])).size, words.length, topic + ': duplicate ' + prop);
       assert.ok(words.every(w => typeof w[prop] === 'string' && w[prop].trim()), topic + ': empty ' + prop);
