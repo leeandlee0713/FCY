@@ -1,7 +1,7 @@
 // 한글 배우기 게임 3종. 설치 없이 브라우저에서 실행된다.
 // 공통 흐름: 시작 화면 → 문제 → 피드백 → 결과 → 다시 하기. 시간 제한은 없다.
 import { esc, bi, shuffle, toast } from './util.js';
-import { MATCH_LEVELS, BLOCK_WORDS, SENTENCE_ITEMS } from './content.js';
+import { MATCH_TOPICS, BLOCK_WORDS, SENTENCE_ITEMS } from './content.js';
 import { decompose, preview, recipe, isVowel, CHO, JUNG } from './hangul.js';
 import { store, loadBest, recordResult } from './store.js';
 
@@ -83,11 +83,6 @@ async function startScreen(root, id, extraHtml, startLabel = bi('시작하기', 
 
 // ── 게임 A: 한글 짝 맞추기 (단어 → 그림 고르기) ───────────────────
 const LEVEL_GUIDES = {
-  match: [
-    ['1~2글자 생활 단어 · 그림 2→3개', 'Everyday words · 2–3 pictures'],
-    ['2~3글자 단어 · 같은 주제 그림 4개', 'Longer words · 4 pictures in one topic'],
-    ['전문·복합 어휘 · 그림 2→3→4개', 'Specialized words · 2–4 pictures'],
-  ],
   blocks: [
     ['1~2글자 · 받침 없음 · 필요한 블록만', 'Short words · no final consonants · exact blocks'],
     ['2~3글자 · 받침 포함 · 여분 블록 3개', 'Longer words · final consonants · 3 extra blocks'],
@@ -95,17 +90,19 @@ const LEVEL_GUIDES = {
   ],
 };
 const levelButtons = (game) => `<p><strong>${bi('레벨을 선택하세요', 'Choose a level')}</strong></p><p class="small muted">${bi('짝 맞추기·블록 기록은 각 게임의 모든 레벨을 합산합니다.', 'Word and block records combine all levels within each game.')}</p><div class="stack">${[['beginner','초급','Beginner'],['intermediate','중급','Intermediate'],['advanced','고급','Advanced']].map(([key,ko,en],i)=>`<button class="btn btn-primary btn-lg level-choice" data-level="${key}"><span>${bi(ko,en)}</span><small>${bi(...LEVEL_GUIDES[game][i])}</small></button>`).join('')}</div>`;
+const MATCH_CATEGORIES = [['fruit','🍎','과일','Fruits'],['animals','🐰','동물','Animals'],['movies','🎬','영화','Movies'],['music','🎵','음악','Music'],['home','🏠','집','Home']];
+const matchButtons = () => `<p><strong>${bi('주제를 선택하세요', 'Choose a topic')}</strong></p><p class="small muted">${bi('각 주제에서 10문제를 풀어요. 기존 최고 기록은 유지됩니다.', '10 questions per topic. Existing best score is preserved.')}</p><div class="stack">${MATCH_CATEGORIES.map(([key,icon,ko,en])=>`<button class="btn btn-primary btn-lg level-choice" data-topic="${key}"><span>${icon} ${bi(ko,en)}</span><small>${bi('주제별 그림 단어 · 10문제', 'Picture vocabulary · 10 questions')}</small></button>`).join('')}</div>`;
 async function playMatch(root) {
-  await startScreen(root, 'match', levelButtons('match'));
-  root.querySelectorAll('[data-level]').forEach(b => b.onclick = () => run(b.dataset.level));
-  function run(level) {
-    const pool = MATCH_LEVELS[level];
+  await startScreen(root, 'match', matchButtons());
+  root.querySelectorAll('[data-topic]').forEach(b => b.onclick = () => run(b.dataset.topic));
+  function run(topic) {
+    const pool = MATCH_TOPICS[topic];
     const questions = shuffle(pool).slice(0, ROUND);
     let i = 0, score = 0, streak = 0, bestStreak = 0;
     const ask = () => {
       const item = questions[i];
-      const n = level === 'beginner' ? (i < 5 ? 2 : 3) : level === 'intermediate' ? 4 : (i < 3 ? 2 : i < 6 ? 3 : 4);
-      const distractors = pool.filter(x => x.ko !== item.ko && (level !== 'intermediate' || x.group === item.group));
+      const n = i < 3 ? 2 : i < 6 ? 3 : 4;
+      const distractors = pool.filter(x => x.ko !== item.ko);
       const options = shuffle([item, ...shuffle(distractors).slice(0, n - 1)]);
       root.innerHTML = `${topBar(i, score, streak)}
         <div class="prompt-card"><p class="muted">${bi('이 단어의 그림은?', 'Which picture matches this word?')}</p>
