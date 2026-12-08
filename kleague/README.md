@@ -15,8 +15,11 @@ K리그1·K리그2 팀·선수 분석과 스카우팅 대시보드. 빌드 없�
 
 ## 데이터 갱신
 
-1. `tools/raw_k1.py`, `tools/raw_lower.py`의 원자료를 고친다.
-2. `python3 kleague/tools/build_data.py`로 `js/data.js`를 다시 만든다.
+1. K리그 데이터 포털(data.kleague.com)에서 기록을 옮긴다.
+   - `tools/portal/k1.txt`, `k2a.txt`, `k2b.txt`: 부가기록 > 선수 > 년도별 선수 기록(2026, 대회·구단별, 90분 이상 출전). 열 순서는 `k1.txt` 머리 주석.
+   - `tools/portal/roster.txt`: 데이터센터 > 선수 > 선수목록(생년월일·국적·키·등번호).
+2. 순위·감독·연봉·FotMob 공개 지표는 `tools/raw_k1.py`, `tools/raw_lower.py`에서 고친다. 위키백과 이름과 포털 표기가 다르면 `build_data.py`의 `ALIAS`에 추가한다.
+3. `python3 kleague/tools/build_data.py`로 `js/data.js`를 다시 만든다.
 
 공개 기록과 모델 추정은 필드마다 구분해 화면에 점으로 표시한다(채움 = 공개, 테두리 = 추정).
 PV 모델과 파라미터는 `build_data.py`의 PV 절과 화면의 "PV 산정 기준"에 있다.

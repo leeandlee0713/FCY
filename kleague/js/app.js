@@ -39,21 +39,21 @@ function icons(root = document) {
 // ------------------------------------------------------------ data prep
 const RB = ["#ff5a5f", "#ff9f2e", "#ffd83d", "#c8f031", "#2ee6a6", "#31d4f5", "#6f8cff", "#b57bff", "#ff5cc8"];
 const C = { c1: "var(--c1)", c2: "var(--c2)", c3: "var(--c3)", c4: "var(--c4)", c5: "var(--c5)", c6: "var(--c6)", c7: "var(--c7)", c8: "var(--c8)", c9: "var(--c9)" };
-const TEAMS = D.teams.sort((a, b) => a.rank - b.rank);
-const K2T = D.k2.slice().sort((a, b) => a.rank - b.rank);
-K2T.forEach((t, i) => { t.color = t.color || RB[i % RB.length]; t.ppg = t.pts / t.p; });
-const T = Object.fromEntries([...TEAMS, ...K2T].map(t => [t.id, t]));
+const TEAMS = D.teams.filter(t => t.league === "K1").sort((a, b) => a.rank - b.rank);
+const K2T = D.teams.filter(t => t.league === "K2").sort((a, b) => a.rank - b.rank);
+const T = Object.fromEntries(D.teams.map(t => [t.id, t]));
 const ALL = D.players;
-const K2P = D.k2Players;
-const P = Object.fromEntries([...ALL, ...K2P].map(p => [p.id, p]));
-const ACTIVE = ALL.filter(p => !p.left);
+const P = Object.fromEntries(ALL.map(p => [p.id, p]));
+const LIVE = ALL.filter(p => !p.left);                 // 두 리그 현 소속 선수
+const ACTIVE = LIVE.filter(p => p.league === "K1");
+const K2P = LIVE.filter(p => p.league === "K2");
 const MET = Object.fromEntries(D.metrics.map(([k, l, u, g]) => [k, { k, l, u, g }]));
 const GKMET = Object.fromEntries(D.gkMetrics.map(([k, l, u, g]) => [k, { k, l, u, g }]));
 const GROUPS = { att: ["공격", C.c7], pas: ["패스", C.c3], def: ["수비", C.c2], phy: ["피지컬 · 트래킹", C.c8], off: ["오프더볼", C.c5], gk: ["골키핑", C.c4] };
 const ROLES = [["GK", "GK"], ["CB", "CB"], ["FB", "풀백"], ["DM", "DM"], ["CM", "CM"], ["AM", "AM"], ["W", "윙어"], ["ST", "ST"]];
 const LG = {
   k1: { key: "k1", name: "K리그1", color: C.c3, teams: TEAMS, players: ACTIVE, full: true },
-  k2: { key: "k2", name: "K리그2", color: C.c6, teams: K2T, players: K2P, full: false },
+  k2: { key: "k2", name: "K리그2", color: C.c6, teams: K2T, players: K2P, full: true },
 };
 const lgOf = p => p.league === "K2" ? LG.k2 : LG.k1;
 
@@ -77,16 +77,17 @@ const isEst = (p, key) => (p.est || []).includes(key);
 const dot = est => `<span class="dot ${est ? "est" : "pub"}" title="${est ? "모델 추정" : "공개 기록"}"></span>`;
 const teamTag = id => `<span class="team-tag" style="--tc:${tc(id)}">${esc(T[id] ? T[id].short : id)}</span>`;
 const pHref = p => `#/${lgOf(p).key}/player/${p.id}`;
+const psub = p => [p.en, p.nat === "KOR" ? "한국" : p.nat].filter(x => x && x !== "?").join(" · ");
 const tHref = t => `#/${t.league === "K2" ? "k2" : "k1"}/team/${t.id}`;
 
-// 백분위: 같은 포지션 그룹(DF/MF/FW, GK) + 600분 이상
+// 백분위: 같은 리그 · 같은 포지션 그룹(DF/MF/FW, GK) · 600분 이상
 const POOL = {};
-ACTIVE.forEach(p => { if (p.min >= 600) (POOL[p.group] = POOL[p.group] || []).push(p); });
+LIVE.forEach(p => { if (p.min >= 600) (POOL[p.league + p.group] = POOL[p.league + p.group] || []).push(p); });
 const pctCache = {};
 function pct(p, k) {
   if (!p.m) return null;
-  const key = p.group + k;
-  if (!pctCache[key]) pctCache[key] = (POOL[p.group] || []).map(x => x.m[k]).filter(v => v != null).sort((a, b) => a - b);
+  const key = p.league + p.group + k;
+  if (!pctCache[key]) pctCache[key] = (POOL[p.league + p.group] || []).map(x => x.m[k]).filter(v => v != null).sort((a, b) => a - b);
   const arr = pctCache[key];
   const v = p.m[k];
   if (v == null || !arr.length) return null;
@@ -342,25 +343,20 @@ function lowerTable(list) {
 }
 
 // ------------------------------------------------------------ TEAM FEATURES · 유사 게임모델
-const TF = {
-  k1: [
-    ["ppg", "경기당 승점", t => t.ppg, "res"], ["gf", "경기당 득점", t => t.gf / t.p, "res"], ["ga", "경기당 실점", t => -t.ga / t.p, "res"],
-    ["xg", "경기당 xG", t => t.xg / t.p, "res"], ["poss", "점유율", t => t.poss, "sty"], ["ppda", "압박 강도", t => -t.style.ppda, "sty"],
-    ["tilt", "필드 틸트", t => t.style.tilt, "sty"], ["direct", "직선성", t => t.style.direct, "sty"], ["high", "라인 높이", t => t.style.high, "sty"],
-    ["cross", "크로스 비중", t => t.style.cross, "sty"], ["setp", "세트피스 비중", t => t.style.setp, "sty"],
-    ["age", "젊은 스쿼드", t => -t.avgAge, "sq"], ["u23", "U23 비중", t => t.u23Share * 100, "sq"], ["for", "외국인 수", t => t.foreign, "sq"],
-    ["pv", "스쿼드 PV", t => Math.log(t.squadPv), "sq"],
-  ],
-  k2: [
-    ["ppg", "경기당 승점", t => t.ppg, "res"], ["gf", "경기당 득점", t => t.gf / t.p, "res"], ["ga", "경기당 실점", t => -t.ga / t.p, "res"],
-    ["win", "승률", t => t.w / t.p * 100, "res"], ["draw", "무승부 비중", t => t.d / t.p * 100, "sty"], ["gd", "경기당 득실", t => (t.gf - t.ga) / t.p, "res"],
-  ],
-};
-const RADAR = {
-  k1: [["gf", "득점력"], ["xg", "xG"], ["poss", "점유율"], ["ppda", "압박"], ["tilt", "필드 틸트"], ["direct", "직선성"], ["setp", "세트피스"], ["ga", "수비"]],
-  k2: [["gf", "득점력"], ["win", "승률"], ["ppg", "승점"], ["gd", "득실"], ["draw", "무승부"], ["ga", "수비"]],
-};
-const MAPF = { k1: ["poss", "ppda", "tilt", "direct", "high", "cross", "setp", "gf", "ga"], k2: ["gf", "ga", "win", "draw"] };
+const TF_ALL = [
+  ["ppg", "경기당 승점", t => t.ppg, "res"], ["gf", "경기당 득점", t => t.gf / t.p, "res"], ["ga", "경기당 실점", t => -t.ga / t.p, "res"],
+  ["xg", "경기당 xG", t => t.xg / t.p, "res"], ["poss", "점유율", t => t.poss, "sty"], ["ppda", "압박 강도", t => -t.style.ppda, "sty"],
+  ["tilt", "공격지역 패스 비중", t => t.style.tilt, "sty"], ["direct", "롱패스 비중", t => t.style.direct, "sty"], ["high", "라인 높이", t => t.style.high, "sty"],
+  ["cross", "경기당 크로스", t => t.style.cross, "sty"], ["press", "경기당 볼 탈취", t => t.style.press, "sty"],
+  ["shots", "경기당 슈팅", t => t.style.shots, "sty"], ["box", "박스 안 슈팅 비중", t => t.style.box, "sty"],
+  ["age", "젊은 스쿼드", t => -t.avgAge, "sq"], ["u23", "U23 비중", t => t.u23Share * 100, "sq"], ["for", "외국인 수", t => t.foreign, "sq"],
+  ["pv", "스쿼드 PV", t => Math.log(Math.max(t.squadPv, 1)), "sq"],
+];
+const TF = { k1: TF_ALL, k2: TF_ALL };
+const RADAR_ALL = [["gf", "득점력"], ["xg", "xG"], ["poss", "점유율"], ["press", "볼 탈취"], ["tilt", "공격지역 패스"], ["direct", "롱패스"], ["cross", "크로스"], ["ga", "수비"]];
+const RADAR = { k1: RADAR_ALL, k2: RADAR_ALL };
+const MAPF_ALL = ["poss", "ppda", "tilt", "direct", "cross", "press", "shots", "box", "gf", "ga"];
+const MAPF = { k1: MAPF_ALL, k2: MAPF_ALL };
 function teamPctl(lg, t, key) {
   const f = TF[lg.key].find(x => x[0] === key)[2];
   const vals = lg.teams.map(f).sort((a, b) => a - b), v = f(t);
@@ -375,18 +371,15 @@ function similarTeams(lg, t0, w = { res: 1, sty: 1.5, sq: .5 }) {
     return { t, s: 100 * Math.exp(-0.5 * d / Math.max(ws, 1)) };
   }).sort((a, b) => b.s - a.s);
 }
-const T_RANK = {
-  k1: [
-    ["pts", "승점", t => t.pts, 0], ["gd", "득실차", t => t.gf - t.ga, 0], ["gf", "득점", t => t.gf, 0], ["ga", "실점(적은 순)", t => -t.ga, 0],
-    ["xg", "xG", t => t.xg, 1], ["xgd", "득점 − xG", t => t.gf - t.xg, 1], ["poss", "점유율", t => t.poss, 1], ["squadPv", "스쿼드 PV", t => t.squadPv, 0],
-    ["pay", "인건비", t => t.pay, 1], ["ptsPer10", "인건비 10억원당 승점", t => t.ptsPer10, 2], ["avgAge", "평균 나이(낮은 순)", t => -t.avgAge, 1],
-    ["u23Share", "U23 출전 비중", t => t.u23Share * 100, 0], ["ppda", "압박 강도(PPDA 낮은 순)", t => -t.style.ppda, 1], ["tilt", "필드 틸트", t => t.style.tilt, 1],
-  ],
-  k2: [
-    ["pts", "승점", t => t.pts, 0], ["gd", "득실차", t => t.gf - t.ga, 0], ["gf", "득점", t => t.gf, 0], ["ga", "실점(적은 순)", t => -t.ga, 0],
-    ["win", "승률", t => t.w / t.p * 100, 1], ["pay", "인건비(2025)", t => t.pay, 1], ["ptsPer10", "인건비 10억원당 승점", t => t.pay ? t.pts / t.pay * 10 : null, 2],
-  ],
-};
+const T_RANK_ALL = [
+  ["pts", "승점", t => t.pts, 0], ["gd", "득실차", t => t.gf - t.ga, 0], ["gf", "득점", t => t.gf, 0], ["ga", "실점(적은 순)", t => -t.ga, 0],
+  ["xg", "xG", t => t.xg, 1], ["xgd", "득점 − xG", t => t.gf - t.xg, 1], ["poss", "점유율", t => t.poss, 1], ["squadPv", "스쿼드 PV", t => t.squadPv, 0],
+  ["pay", "인건비", t => t.pay, 1], ["ptsPer10", "인건비 10억원당 승점", t => t.ptsPer10, 2], ["avgAge", "평균 나이(낮은 순)", t => -t.avgAge, 1],
+  ["u23Share", "U23 출전 비중", t => t.u23Share * 100, 0], ["shots", "경기당 슈팅", t => t.style.shots, 1], ["cross", "경기당 크로스", t => t.style.cross, 1],
+  ["direct", "롱패스 비중", t => t.style.direct * 100, 1], ["tilt", "공격지역 패스 비중", t => t.style.tilt, 1], ["press", "경기당 볼 탈취", t => t.style.press, 1],
+  ["ppda", "압박 강도(PPDA 낮은 순)", t => -t.style.ppda, 1],
+];
+const T_RANK = { k1: T_RANK_ALL, k2: T_RANK_ALL };
 const TSTATE = { k1: { rank: "pts", sel: null }, k2: { rank: "pts", sel: null } };
 
 function viewTeams(view, lg, tab, id) {
@@ -408,7 +401,7 @@ function viewTeams(view, lg, tab, id) {
           <div><span>득실</span><b>${fmt.sgn(t.gf - t.ga)}</b></div>
           <div><span>${lg.full ? "스쿼드 PV" : "인건비"}</span><b>${lg.full ? fmt.n(t.squadPv, 0) : t.pay ? fmt.n(t.pay, 0) : "–"}</b></div>
         </div></a>`).join("")}</section>
-    <section class="card" style="margin-top:24px"><div class="card-h"><h2>최종 순위</h2><span class="meta">${lg.full ? "xG는 FotMob 기준" : "인건비는 2025 연맹 공개분"}</span></div>
+    <section class="card" style="margin-top:24px"><div class="card-h"><h2>최종 순위</h2><span class="meta">${lg.key === "k1" ? "xG·점유율은 FotMob 기준" : "xG·점유율은 포털 기록으로 추정"}</span></div>
       <div class="tbl-wrap">${leagueTable(lg.teams, lg)}</div></section>
     ${lg.key === "k2" ? `<section class="card" style="margin-top:24px"><div class="card-h"><h2>참고 · K3 · K4리그</h2><span class="meta">세미프로 3·4부</span></div>
       <div class="tabs" id="lw"><button class="on" data-v="k3">K3리그</button><button data-v="k4">K4리그</button></div>
@@ -498,40 +491,30 @@ function viewTeam(view, lg, id) {
   const simCard = `<div class="card"><div class="card-h"><h2>닮은 팀</h2><a class="more" href="#/${lg.key}/teams/map/${t.id}">좌표에서 보기</a></div>
       ${sims.map((r, i) => `<a class="sim-item" href="${tHref(r.t)}" style="grid-template-columns:28px minmax(0,1fr) 48px"><span class="rank-n">${i + 1}</span><div class="pname"><b>${teamTag(r.t.id)}</b><small>${esc(r.t.model || `${r.t.rank}위 · 승점 ${r.t.pts}`)}</small></div><span class="sim-score" style="color:${r.t.color}">${fmt.n(r.s, 0)}</span></a>`).join("")}</div>`;
 
-  if (!lg.full) {
-    const roster = K2P.filter(p => p.team === t.id);
-    view.innerHTML = head + `
-    <section class="grid g-stats">
-      ${stat({ c: C.c6, icon: "trophy", label: `순위 · 승점 ${dot(false)}`, fig: `${t.rank}위`, sub: `${t.w}승 ${t.d}무 ${t.l}패`, tag: `${t.pts}점` })}
-      ${stat({ c: C.c8, icon: "ball", label: `득점 · 실점 ${dot(false)}`, fig: `${t.gf} / ${t.ga}`, sub: `경기당 ${fmt.n(t.gf / t.p, 2)}골 · ${fmt.n(t.ga / t.p, 2)}실점`, tag: fmt.sgn(t.gf - t.ga) })}
-      ${stat({ c: C.c9, icon: "won", label: `선수단 인건비 ${dot(!t.pay)}`, fig: t.pay ? fmt.n(t.pay, 1) : "–", unit: t.pay ? "억원" : "", sub: t.pay ? "2025 연맹 공개" : "공개 자료 없음", tag: t.pay ? `10억당 ${fmt.n(t.pts / t.pay * 10, 1)}점` : "" })}
-      ${stat({ c: C.c3, icon: "shield", label: "홈", fig: esc(t.city || "–"), sub: `${esc(t.stadium || "")}${t.cap ? ` · ${fmt.n(t.cap)}석` : ""}` })}
-    </section>
-    <section class="grid g-2">${radarCard}${simCard}</section>
-    <section class="card"><div class="card-h"><h2>주요 선수</h2><span class="meta">득점·도움 상위 공개분</span></div>
-      ${roster.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>선수</th><th>포지션</th><th class="r">나이</th><th class="r">득점</th><th class="r">도움</th><th>메모</th></tr></thead><tbody>
-      ${roster.map(p => `<tr class="link" data-href="${pHref(p)}"><td>${pname(p, `${p.en} · ${p.nat}`)}</td><td>${esc(p.roleKo)}</td><td class="r num">${fmt.n(p.age, 0)}</td><td class="r num">${p.g}</td><td class="r num">${p.a}</td><td class="meta">${esc(p.memo || "")}</td></tr>`).join("")}
-      </tbody></table></div>` : `<p class="empty">공개된 득점·도움 상위 선수가 없습니다.</p>`}
-    </section>
-    ${k2Notice()}`;
-    linkRows(view);
-    return;
-  }
 
   const roster = ALL.filter(p => p.team === id).sort((a, b) => b.min - a.min);
   const st = t.style;
+  const k2 = lg.key === "k2";
+  const sv = (x, key) => key === "poss" ? x.poss : key === "xg" ? x.xg : x.style[key];
+  // [라벨, 키, 단위, 낮을수록 좋음, 추정 여부, 소수 자릿수, 표시 배율]
   const styleRows = [
-    ["점유율", t.poss, "%", false, 35, 60, false, "poss"], ["xG", t.xg, "", false, 30, 65, false, "xg"], ["PPDA(압박 강도)", st.ppda, "", true, 7, 16, true, "ppda"],
-    ["필드 틸트", st.tilt, "%", false, 30, 70, true, "tilt"], ["직선성(전진 속도)", st.direct, "", false, .25, .6, true, "direct"],
-    ["평균 수비 라인 높이", st.high, "m", false, 30, 52, true, "high"], ["크로스 비중", st.cross, "%", false, 10, 26, true, "cross"], ["세트피스 득점 비중", st.setp, "%", false, 12, 38, true, "setp"],
-  ];
-  const rk = (key, v, inv) => { const vals = TEAMS.map(x => key === "poss" ? x.poss : key === "xg" ? x.xg : x.style[key]); return vals.slice().sort((a, b) => inv ? a - b : b - a).indexOf(v) + 1; };
+    ["점유율", "poss", "%", false, k2, 1, 1], ["xG", "xg", "", false, k2, 1, 1],
+    ["경기당 슈팅", "shots", "", false, false, 1, 1], ["박스 안 슈팅 비중", "box", "%", false, false, 1, 1],
+    ["경기당 크로스", "cross", "", false, false, 1, 1], ["롱패스 비중", "direct", "%", false, false, 1, 100],
+    ["공격지역 패스 비중", "tilt", "%", false, false, 1, 1], ["경기당 볼 탈취", "press", "", false, false, 1, 1],
+    ["PPDA(압박 강도)", "ppda", "", true, true, 1, 1], ["평균 수비 라인 높이", "high", "m", false, true, 1, 1],
+  ].map(([l, key, u, inv, est, d, mul]) => {
+    const vals = lg.teams.map(x => sv(x, key)), v = sv(t, key);
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    const rank = vals.slice().sort((a, b) => inv ? a - b : b - a).indexOf(v) + 1;
+    return { l, u, est, d, v: v * mul, frac: hi > lo ? (inv ? hi - v : v - lo) / (hi - lo) : .5, rank };
+  });
   view.innerHTML = head + `
   <section class="grid g-stats">
     ${stat({ c: C.c3, icon: "trophy", label: `순위 · 승점 ${dot(false)}`, fig: `${t.rank}위`, sub: `${t.w}승 ${t.d}무 ${t.l}패 · 경기당 ${fmt.n(t.ppg, 2)}점`, tag: `${t.pts}점` })}
     ${stat({ c: C.c7, icon: "ball", label: `득점 · 실점 ${dot(false)}`, fig: `${t.gf} / ${t.ga}`, sub: `xG ${t.xg} · 득점−xG ${fmt.sgn(t.gf - t.xg, 1)}`, tag: fmt.sgn(t.gf - t.ga) })}
     ${stat({ c: C.c9, icon: "won", label: `선수단 인건비 ${dot(t.paySrc !== "pub")}`, fig: t.pay ? fmt.n(t.pay, 1) : "–", unit: "억원", sub: esc(t.payNote), tag: t.ptsPer10 ? `10억당 ${t.ptsPer10}점` : "" })}
-    ${stat({ c: C.c2, icon: "users", label: `구단 운영비 ${dot(true)}`, fig: t.budget ? fmt.n(t.budget, 0) : "–", unit: t.budget ? "억원" : "", sub: t.budget ? "인건비 비중으로 역산" : "국군체육부대 예산", tag: `PV ${fmt.n(t.squadPv, 0)}억` })}
+    ${stat({ c: C.c2, icon: "users", label: `구단 운영비 ${dot(true)}`, fig: t.budget ? fmt.n(t.budget, 0) : "–", unit: t.budget ? "억원" : "", sub: t.budget ? "인건비 비중으로 역산" : t.id === "GIM" ? "국군체육부대 예산" : "인건비 공개 자료 없음", tag: `PV ${fmt.n(t.squadPv, 0)}억` })}
   </section>
 
   <section class="grid g-main">
@@ -539,9 +522,9 @@ function viewTeam(view, lg, id) {
       <div class="card-h"><h2>게임 모델 · ${esc(t.model)}</h2><span class="meta">${t.form} · ${esc(t.manager)}</span></div>
       <p class="prose">${esc(t.modelText)}</p>
       <h3 class="group-h" style="--c:${t.color};margin-top:22px">데이터로 본 팀 전술</h3>
-      <div class="pct-list">${styleRows.map(([l, v, u, inv, lo, hi, est, key], i) => `<div class="pct-row"><span class="lab">${dot(est)}${esc(l)}</span>${bar(inv ? hi - v : v - lo, hi - lo, RB[i % RB.length])}
-          <span class="v">${fmt.n(v, v < 1 ? 2 : 1)}${u}</span><span class="p">${rk(key, v, inv)}위</span></div>`).join("")}</div>
-      <p class="note" style="margin-top:12px">점유율·xG는 FotMob 공개값. 나머지는 점유율·xG·실점으로 추정한 값으로, 구단 간 상대 비교용입니다.</p>
+      <div class="pct-list">${styleRows.map((r, i) => `<div class="pct-row"><span class="lab">${dot(r.est)}${esc(r.l)}</span>${bar(0.08 + r.frac * 0.92, 1, RB[i % RB.length])}
+          <span class="v">${fmt.n(r.v, r.d)}${r.u}</span><span class="p">${r.rank}위</span></div>`).join("")}</div>
+      <p class="note" style="margin-top:12px">${k2 ? "슈팅·크로스·패스·볼 탈취는 K리그 데이터 포털 선수 기록 합계(90분 이상 출전 선수). 점유율은 경기당 패스 시도로, xG는 슈팅 위치로 추정했습니다." : "점유율·xG는 FotMob 공개값, 슈팅·크로스·패스·볼 탈취는 K리그 데이터 포털 선수 기록 합계입니다."} PPDA와 라인 높이는 모델 추정값입니다. 막대는 ${lg.name} 안 최저~최고 구간입니다.</p>
     </div>
     ${radarCard}
   </section>
@@ -570,14 +553,11 @@ function viewTeam(view, lg, id) {
 
   <section class="card"><div class="card-h"><h2>선수단</h2><span class="meta">${roster.length}명 · 출전시간 순</span></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>선수</th><th>포지션</th><th class="r">나이</th><th class="r">출전</th><th class="r">출전시간</th><th class="r">득점</th><th class="r">도움</th><th class="r">평점</th><th class="r">계약</th><th class="r">PV</th></tr></thead><tbody>
-    ${roster.map(p => `<tr class="link" data-href="${pHref(p)}"><td>${pname(p, p.left ? `시즌 중 이적 · ${p.left}` : `${p.en} · ${p.nat}`)}</td><td>${esc(p.roleKo)}</td>
+    ${roster.map(p => `<tr class="link" data-href="${pHref(p)}"><td>${pname(p, p.left ? `시즌 중 이적 · ${p.left}` : psub(p))}</td><td>${esc(p.roleKo)}</td>
       <td class="r num">${fmt.n(p.age, 1)}</td><td class="r num">${p.st}+${p.sb} ${dot(isEst(p, "apps"))}</td><td class="r num">${fmt.n(p.min)} ${dot(isEst(p, "min"))}</td>
       <td class="r num">${p.g}</td><td class="r num">${p.a}</td><td class="r num">${fmt.n(p.q, 2)}</td><td class="r num">${p.contract}</td><td class="r num">${fmt.won(p.pv)}</td></tr>`).join("")}
     </tbody></table></div></section>`;
   linkRows(view);
-}
-function k2Notice() {
-  return `<div class="notice"><i data-i="info"></i><div><b>K리그2 세부 기록은 수집 중입니다.</b> 지금은 최종 순위, 2025 인건비, 득점·도움 상위 선수만 공개 자료로 들어가 있습니다. K리그 데이터 포털 기록을 받는 대로 선수별 세부 지표와 PV를 K리그1과 같은 방식으로 채웁니다.</div></div>`;
 }
 function pitchXI(t) {
   const lay = {
@@ -609,7 +589,7 @@ function leagueRank(key, t, asc) {
 // ------------------------------------------------------------ PLAYERS: 필터 검색 · 데이터별 순위
 const METRIC_OPTS = D.metrics.map(([k, l, u]) => `<option value="${k}">${l} (${u})</option>`).join("");
 const newF = () => ({ teams: new Set(), roles: new Set(), age: [16, 40], min: 0, pv: [0, 999], nat: "all", mf: [], sort: "pv", dir: -1, q: "" });
-const FST = { k1: newF(), k2: Object.assign(newF(), { sort: "g" }), scout: Object.assign(newF(), { min: 600, mf: [{ k: "xg90", p: 70 }] }) };
+const FST = { k1: newF(), k2: newF(), scout: Object.assign(newF(), { min: 600, mf: [{ k: "xg90", p: 70 }] }) };
 
 function playerFilter(box, lg, F, advanced) {
   const full = lg.full;
@@ -685,7 +665,7 @@ function playerFilter(box, lg, F, advanced) {
     const list = filtered();
     const extra = advanced ? F.mf.map(m => m.k).filter((k, i, a) => a.indexOf(k) === i) : [];
     const cols = full ? [
-      ["ko", "선수", p => pname(p, `${p.en} · ${p.nat}`), false],
+      ["ko", "선수", p => pname(p, psub(p)), false],
       ["team", "팀", p => teamTag(p.team), false],
       ["role", "포지션", p => esc(p.roleKo), false],
       ["age", "나이", p => `${fmt.n(p.age, 1)} ${isEst(p, "age") ? dot(true) : ""}`, true],
@@ -695,7 +675,7 @@ function playerFilter(box, lg, F, advanced) {
       ...extra.map(k => [k, MET[k].l, p => `${fmt.m(k, p.m[k])} <span class="meta">${pct(p, k) ?? ""}</span>`, true]),
       ["pv", "PV", p => `<b style="font-weight:600;color:var(--t1)">${fmt.won(p.pv)}</b>`, true],
     ] : [
-      ["ko", "선수", p => pname(p, `${p.en} · ${p.nat}`), false],
+      ["ko", "선수", p => pname(p, psub(p)), false],
       ["team", "팀", p => teamTag(p.team), false],
       ["role", "포지션", p => esc(p.roleKo), false],
       ["age", "나이", p => `${fmt.n(p.age, 0)} ${dot(true)}`, true],
@@ -725,7 +705,7 @@ const P_RANK = [
   ["value", "가성비(PV ÷ 추정 연봉)", p => p.wage ? p.pv / p.wage : null, 2],
 ];
 const K2_RANK = [["ga", "공격 포인트", p => p.g + p.a, 0], ["g", "득점", p => p.g, 0], ["a", "도움", p => p.a, 0]];
-const RST = { k1: { m: "pv", role: "all", minMin: 900 }, k2: { m: "ga", role: "all", minMin: 0 }, scout: { m: "xg90", role: "all", minMin: 900, lg: "k1" } };
+const RST = { k1: { m: "pv", role: "all", minMin: 900 }, k2: { m: "pv", role: "all", minMin: 900 }, scout: { m: "xg90", role: "all", minMin: 900, lg: "k1" } };
 
 function playerRank(box, lg, S) {
   const opts = lg.full ? P_RANK : K2_RANK;
@@ -760,8 +740,7 @@ function viewPlayers(view, lg, tab) {
   const base = `#/${lg.key}/players`;
   view.innerHTML = pageHead(view, lg.key, `${lg.name} · 선수 분석`, tab === "rank" ? "데이터별 선수 순위" : "선수 필터 검색",
     lg.full ? `${lg.players.length}명 · 기본 정보부터 세부 지표까지` : `득점·도움 상위 ${lg.players.length}명 공개분`) +
-    tabs([["list", "선수 목록 · 필터", base], ["rank", "데이터별 선수 순위", `${base}/rank`]], tab) +
-    (lg.full ? "" : `<div style="margin-top:16px">${k2Notice()}</div>`) + `<div id="pv-box" style="margin-top:24px"></div>`;
+    tabs([["list", "선수 목록 · 필터", base], ["rank", "데이터별 선수 순위", `${base}/rank`]], tab) + `<div id="pv-box" style="margin-top:24px"></div>`;
   const box = $("#pv-box", view);
   if (tab === "rank") playerRank(box, lg, RST[lg.key]);
   else playerFilter(box, lg, FST[lg.key], lg.full);
@@ -784,8 +763,8 @@ function zstats(keys, pool, tag) {
 function similarPlayers(target, opt) {
   const gk = target.role === "GK";
   const keys = gk ? GKF : FEATS;
-  const pool = ACTIVE.filter(p => (p.role === "GK") === gk && p.id !== target.id && p.min >= (opt.minMin ?? 400));
-  const s = zstats(keys, ACTIVE.filter(p => (p.role === "GK") === gk), gk ? "gk" : "of");
+  const pool = LIVE.filter(p => (p.role === "GK") === gk && p.id !== target.id && p.min >= (opt.minMin ?? 400) && (!opt.lg || opt.lg === "all" || p.league === opt.lg));
+  const s = zstats(keys, LIVE.filter(p => (p.role === "GK") === gk), gk ? "gk" : "of");
   const grp = gk ? Object.fromEntries(D.gkMetrics.map(m => [m[0], m[3]])) : Object.fromEntries(D.metrics.map(m => [m[0], m[3]]));
   const w = opt.w;
   const z = (p, k) => ((p.m[k] ?? s[k][0]) - s[k][0]) / s[k][1];
@@ -820,20 +799,6 @@ function viewPlayer(view, lg, id) {
   const p = P[id];
   if (!p) { view.innerHTML = `<div class="empty">선수를 찾을 수 없습니다.</div>`; return; }
   const t = T[p.team];
-  if (!p.m) {
-    const mates = K2P.filter(x => x.team === p.team && x.id !== p.id);
-    view.innerHTML = pageHead(view, lg.key, `${lg.name} · 선수 분석`, p.ko, `${esc(t.ko)} · ${esc(p.roleKo)} · ${esc(p.en)} · ${esc(p.nat)}`) + `
-    <section class="grid g-stats">
-      ${stat({ c: C.c7, icon: "ball", label: `득점 ${dot(false)}`, fig: p.g, unit: "골", sub: `${lg.name} 득점 ${K2P.slice().sort((a, b) => b.g - a.g).findIndex(x => x.id === p.id) + 1}위` })}
-      ${stat({ c: C.c8, icon: "git", label: `도움 ${dot(false)}`, fig: p.a, unit: "도움", sub: `공격 포인트 ${p.g + p.a}` })}
-      ${stat({ c: C.c6, icon: "users", label: `나이 ${dot(true)}`, fig: fmt.n(p.age, 0), unit: "세", sub: `${p.born}년생` })}
-      ${stat({ c: C.c3, icon: "shield", label: "소속", fig: esc(t.short), sub: `${t.rank}위 · 승점 ${t.pts}`, href: tHref(t) })}
-    </section>
-    ${p.memo ? `<section class="card"><p class="prose">${esc(p.memo)}</p></section>` : ""}
-    ${mates.length ? `<section class="card"><div class="card-h"><h2>같은 팀 공개 선수</h2></div>${mates.map(m => `<a class="sim-item" href="${pHref(m)}" style="grid-template-columns:minmax(0,1fr) 80px">${pname(m, `${m.roleKo} · ${m.g}골 ${m.a}도움`)}</a>`).join("")}</section>` : ""}
-    ${k2Notice()}`;
-    return;
-  }
   const b = p.pvb;
   const gk = p.role === "GK";
   const metrics = gk ? D.gkMetrics : D.metrics;
@@ -852,7 +817,7 @@ function viewPlayer(view, lg, id) {
         <div>
           <p class="meta">${teamTag(p.team)} · ${esc(p.roleKo)}</p>
           <h2 style="margin-top:6px">${esc(p.ko)}</h2>
-          <p class="en">${esc(p.en)} · ${esc(p.nat)}${p.loan ? ` · ${esc(p.loan)}` : ""}${p.own ? ` · 원소속 ${esc(p.own)}` : ""}${p.left ? ` · ${esc(p.left)}` : ""}</p>
+          <p class="en">${esc(psub(p))}${p.height ? ` · ${p.height}cm` : ""}${p.loan ? ` · ${esc(p.loan)}` : ""}${p.own ? ` · 원소속 ${esc(p.own)}` : ""}${p.left ? ` · ${esc(p.left)}` : ""}</p>
         </div>
       </div>
       <div class="facts">
@@ -879,14 +844,14 @@ function viewPlayer(view, lg, id) {
         <div class="wf-row"><span class="t2">교환가치 (거래 배수)</span>${bar(b.ev, wfMax, C.c6)}<span class="v">${fmt.n(b.ev, 1)}</span></div>
         <div class="wf-row"><span class="t2">성장 옵션</span>${bar(b.op, wfMax, C.c9)}<span class="v">${fmt.n(b.op, 1)}</span></div>
       </div>
-      <p class="note" style="margin-top:14px">기여 승점 ${fmt.n(b.par, 2)}점 × 승점 시장가 ${D.params.price}억원 = 연간 기여 ${fmt.n(b.annual, 1)}억원,
+      <p class="note" style="margin-top:14px">기여 승점 ${fmt.n(b.par, 2)}점 × 승점 시장가 ${p.league === "K2" ? D.params.priceK2 : D.params.price}억원 = 연간 기여 ${fmt.n(b.annual, 1)}억원,
         잔여 계약 ${b.years}년, 계약 계수 ${b.cf}, 시장 배수 ${fmt.n(b.mult, 2)}${b.export > 1 ? ", 해외 이적 프리미엄 1.15" : ""}${b.gaPrem > 1 ? `, 공격 포인트 프리미엄 ${fmt.n(b.gaPrem, 2)}` : ""}.</p>
     </div>
   </section>
 
   <section class="grid g-main">
     <div class="card">
-      <div class="card-h"><h2>세부 지표 백분위</h2><span class="meta">${gk ? "골키퍼" : { DF: "수비수", MF: "미드필더", FW: "공격수" }[p.group]} 600분 이상 ${(POOL[p.group] || []).length}명 대비</span></div>
+      <div class="card-h"><h2>세부 지표 백분위</h2><span class="meta">${gk ? "골키퍼" : { DF: "수비수", MF: "미드필더", FW: "공격수" }[p.group]} ${lg.name} 600분 이상 ${(POOL[p.league + p.group] || []).length}명 대비</span></div>
       ${Object.entries(groups).map(([g, rows]) => `
         <h3 class="group-h" style="--c:${GROUPS[g][1]}">${GROUPS[g][0]}</h3>
         <div class="pct-list">${rows.map(([k, l]) => {
@@ -931,7 +896,7 @@ SCOUT.search = view => {
     $$("#ss-lg .chip", view).forEach(c => c.classList.toggle("on", c.dataset.v === SQ.lg));
     const s = SQ.q.toLowerCase();
     const inLg = x => SQ.lg === "all" || (x.league === "K2" ? "k2" : "k1") === SQ.lg;
-    const ps = [...ACTIVE, ...K2P].filter(p => inLg(p) && (SQ.role === "all" || p.role === SQ.role) && (!s || p.ko.includes(SQ.q) || p.en.toLowerCase().includes(s)))
+    const ps = LIVE.filter(p => inLg(p) && (SQ.role === "all" || p.role === SQ.role) && (!s || p.ko.includes(SQ.q) || p.en.toLowerCase().includes(s)))
       .sort((a, b) => (b.pv ?? (b.g + b.a) / 3) - (a.pv ?? (a.g + a.a) / 3));
     const ts = [...TEAMS, ...K2T].filter(t => inLg(t) && (!s || t.ko.includes(SQ.q) || t.en.toLowerCase().includes(s) || (t.short || "").includes(SQ.q)));
     $("#ss-pc", view).textContent = `${ps.length}명`;
@@ -973,12 +938,12 @@ SCOUT.filter = view => {
   playerFilter($("#sf", view), LG.k1, FST.scout, true);
 };
 
-const SIM = { id: null, sel: null, mode: "transfer", w: { att: 1, pas: 1, def: 1, phy: 1, off: 1 }, maxPv: 0, maxAge: 0 };
+const SIM = { id: null, sel: null, mode: "transfer", lg: "all", w: { att: 1, pas: 1, def: 1, phy: 1, off: 1 }, maxPv: 0, maxAge: 0 };
 SCOUT.compare = (view, id) => {
   if (id && P[id] && P[id].m) { if (SIM.id !== id) SIM.sel = null; SIM.id = id; }
-  if (!SIM.id) SIM.id = ACTIVE.slice().sort((a, b) => b.pv - a.pv)[0].id;
+  if (!SIM.id) SIM.id = LIVE.slice().sort((a, b) => b.pv - a.pv)[0].id;
   const A = P[SIM.id];
-  const opts = sel => ACTIVE.slice().sort((a, b) => a.team.localeCompare(b.team) || b.pv - a.pv)
+  const opts = sel => LIVE.slice().sort((a, b) => a.league.localeCompare(b.league) || a.team.localeCompare(b.team) || b.pv - a.pv)
     .map(p => `<option value="${p.id}" ${p.id === sel ? "selected" : ""}>${esc(T[p.team].short)} · ${esc(p.ko)} (${p.role})</option>`).join("");
   view.innerHTML = pageHead(view, "scout", "스카우팅", "특정선수 기반 비교", "기준 선수와 1:1로 비교하고, 닮은 선수를 유사도 순으로 찾아 대체 자원을 고릅니다.") + scoutTabs("compare") + `
   <section class="card" style="margin-top:24px">
@@ -999,6 +964,7 @@ SCOUT.compare = (view, id) => {
         <button class="chip" data-v="style" style="--cc:var(--c5)">스타일만 · 수준 제외</button>
         <button class="chip" data-v="level" style="--cc:var(--c2)">스타일과 수준 · 포지션 무관</button>
       </div>
+      <div class="chips" id="s-lg"><button class="chip" data-v="all">두 리그</button><button class="chip" data-v="K1" style="--cc:var(--c3)">K리그1</button><button class="chip" data-v="K2" style="--cc:var(--c6)">K리그2</button></div>
       <label class="field"><span>최대 PV(억원, 0 = 제한 없음)</span><input class="inp num" type="number" id="s-pv" value="${SIM.maxPv}" min="0" style="width:150px"></label>
       <label class="field"><span>최대 나이(0 = 제한 없음)</span><input class="inp num" type="number" id="s-age" value="${SIM.maxAge}" min="0" style="width:130px"></label>
     </div>
@@ -1011,14 +977,16 @@ SCOUT.compare = (view, id) => {
   $("#c-a", view).onchange = e => go(`#/scout/compare/${e.target.value}`);
   $("#c-b", view).onchange = e => { SIM.sel = e.target.value; compare(); };
   $$("#s-mode .chip", view).forEach(c => c.onclick = () => { SIM.mode = c.dataset.v; draw(); });
+  $$("#s-lg .chip", view).forEach(c => c.onclick = () => { SIM.lg = c.dataset.v; draw(); });
   $("#s-pv", view).oninput = e => { SIM.maxPv = +e.target.value; draw(); };
   $("#s-age", view).oninput = e => { SIM.maxAge = +e.target.value; draw(); };
   $$("#s-w input", view).forEach(r => r.oninput = () => { SIM.w[r.dataset.k] = +r.value; $(`#wv-${r.dataset.k}`, view).textContent = r.value; draw(); });
 
   function draw() {
     $$("#s-mode .chip", view).forEach(c => c.classList.toggle("on", c.dataset.v === SIM.mode));
+    $$("#s-lg .chip", view).forEach(c => c.classList.toggle("on", c.dataset.v === SIM.lg));
     const res = similarPlayers(A, { w: SIM.w, level: SIM.mode !== "style", sameRole: SIM.mode === "transfer",
-      otherTeam: SIM.mode === "transfer", maxPv: SIM.maxPv || 0, maxAge: SIM.maxAge || 0 }).slice(0, 15);
+      otherTeam: SIM.mode === "transfer", lg: SIM.lg, maxPv: SIM.maxPv || 0, maxAge: SIM.maxAge || 0 }).slice(0, 15);
     $("#s-cnt", view).textContent = `상위 ${res.length}명 · 유사도 0~100`;
     if (!SIM.sel || SIM.sel === A.id) SIM.sel = res[0] && res[0].p.id;
     $("#s-list", view).innerHTML = res.length ? res.map((r, i) => `<div class="qrow sim-pick" data-id="${r.p.id}" style="cursor:pointer;grid-template-columns:auto minmax(0,1fr) minmax(80px,200px) auto auto;${r.p.id === SIM.sel ? "background:#262626" : ""}">
@@ -1057,11 +1025,11 @@ SCOUT.compare = (view, id) => {
 routes.value = view => {
   const pr = D.params;
   const ober = ALL.find(p => p.en === "Oberdan");
-  const top = ACTIVE.slice().sort((a, b) => b.pv - a.pv);
-  const byTeam = TEAMS.slice().sort((a, b) => b.squadPv - a.squadPv);
-  const u23 = ACTIVE.filter(p => p.age < 23.5).sort((a, b) => b.pv - a.pv);
-  const eff = ACTIVE.filter(p => p.wage && p.min >= 900).sort((a, b) => b.pv / b.wage - a.pv / a.wage);
-  view.innerHTML = pageHead(view, "value", "선수가치", "PV · 원화로 매긴 선수가치", "남은 계약 동안 벌어 줄 승점의 현재가치와 시장에서 팔 수 있는 값을 섞어 계산합니다. K리그1 기준입니다.") + `
+  const top = LIVE.slice().sort((a, b) => b.pv - a.pv);
+  const byTeam = D.teams.slice().sort((a, b) => b.squadPv - a.squadPv);
+  const u23 = LIVE.filter(p => p.age < 23.5).sort((a, b) => b.pv - a.pv);
+  const eff = LIVE.filter(p => p.wage && p.min >= 900).sort((a, b) => b.pv / b.wage - a.pv / a.wage);
+  view.innerHTML = pageHead(view, "value", "선수가치", "PV · 원화로 매긴 선수가치", "남은 계약 동안 벌어 줄 승점의 현재가치와 시장에서 팔 수 있는 값을 섞어 계산합니다. K리그1·2 선수를 같은 방식으로, 리그별 승점 시장가로 계산합니다.") + `
   <section class="grid g-stats">
     ${stat({ c: C.c9, icon: "won", label: `최고 PV ${dot(true)}`, fig: fmt.pv(top[0].pv), unit: "억원", sub: `${esc(top[0].ko)} · ${esc(T[top[0].team].short)}`, href: pHref(top[0]) })}
     ${stat({ c: C.c8, icon: "shield", label: `스쿼드 PV 1위 ${dot(true)}`, fig: fmt.n(byTeam[0].squadPv, 0), unit: "억원", sub: esc(byTeam[0].ko), href: tHref(byTeam[0]) })}
@@ -1071,15 +1039,15 @@ routes.value = view => {
   <section class="grid g-main">
     <div class="card"><div class="card-h"><h2>PV 순위</h2><a class="more" href="#/scout/rank">다른 지표로 보기</a></div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>선수</th><th>팀</th><th class="r">나이</th><th class="r">계약</th><th style="width:28%">PV</th><th class="r">억원</th><th class="r">범위</th></tr></thead><tbody>
-      ${top.slice(0, 25).map((p, i) => `<tr class="link" data-href="${pHref(p)}"><td class="rank-n">${i + 1}</td><td>${pname(p, p.roleKo)}</td><td>${teamTag(p.team)}</td>
+      ${top.slice(0, 25).map((p, i) => `<tr class="link" data-href="${pHref(p)}"><td class="rank-n">${i + 1}</td><td>${pname(p, `${p.roleKo} · ${p.league === "K2" ? "K리그2" : "K리그1"}`)}</td><td>${teamTag(p.team)}</td>
         <td class="r num">${fmt.n(p.age, 1)}</td><td class="r num">${p.contract}</td><td>${bar(p.pv, top[0].pv, i < 9 ? RB[i] : "rgba(255,255,255,.3)")}</td>
         <td class="r num" style="color:var(--t1)">${fmt.pv(p.pv)}</td><td class="r num t3">${fmt.pv(p.pvLo)}~${fmt.pv(p.pvHi)}</td></tr>`).join("")}</tbody></table></div></div>
-    <div class="card"><div class="card-h"><h2>구단별 스쿼드 PV</h2></div>
+    <div class="card"><div class="card-h"><h2>구단별 스쿼드 PV</h2><span class="meta">K리그1·2 29개 구단</span></div>
       ${byTeam.map(t => `<a class="act" href="${tHref(t)}" style="grid-template-columns:10px 72px minmax(0,1fr) 64px"><span class="sw" style="--c:${t.color}"></span><span>${esc(t.short)}</span>${bar(t.squadPv, byTeam[0].squadPv, t.color)}<span class="v" style="text-align:right">${fmt.n(t.squadPv, 0)}</span></a>`).join("")}
     </div>
   </section>
-  <section class="card"><div class="card-h"><h2>나이와 PV</h2><span class="meta">600분 이상 · 점 색 = 소속 팀</span></div>
-    ${scatter({ pts: ACTIVE.filter(p => p.min >= 600).map(p => ({ x: p.age, y: p.pv, c: tc(p.team), r: 4, label: p.pv > top[12].pv ? p.ko : "", href: pHref(p) })), xl: "나이", yl: "PV(억원)", w: 1000, hgt: 360, xf: v => fmt.n(v, 0), yf: v => fmt.n(v, 0) })}
+  <section class="card"><div class="card-h"><h2>나이와 PV</h2><span class="meta">900분 이상 · 하늘색 K리그1 · 보라색 K리그2</span></div>
+    ${scatter({ pts: LIVE.filter(p => p.min >= 900).map(p => ({ x: p.age, y: p.pv, c: p.league === "K2" ? "#b57bff" : "#31d4f5", r: 3.5, label: p.pv > top[12].pv ? p.ko : "", href: pHref(p) })), xl: "나이", yl: "PV(억원)", w: 1000, hgt: 360, xf: v => fmt.n(v, 0), yf: v => fmt.n(v, 0) })}
   </section>
   <div class="sec-h"><h2>산정 기준</h2></div>
   <section class="grid g-main">
@@ -1092,15 +1060,16 @@ routes.value = view => {
       <div class="formula" style="margin-top:16px">PV = 0.5 × 사용가치 + 0.5 × 교환가치 + 성장 옵션
 
 사용가치 = Σ(t=1..T) 기여승점ₜ × 승점 시장가 ÷ (1 + ${pr.disc})ᵗ
-기여승점 = (평점 − ${pr.qRepl}) × (출전시간 ÷ 3,420분) × 포지션 가중 × ${pr.k}
+기여승점 = (평점 − ${pr.qRepl}) × (출전시간 ÷ 시즌 분) × 포지션 가중 × 리그 계수
+          (시즌 분: K리그1 3,420분 · K리그2 2,880분 / 리그 계수: K리그1 ${pr.k} · K리그2 ${pr.kK2})
 교환가치 = 연간 기여액 × 시장 배수(나이) × 계약 계수 × 해외 이적 프리미엄 × 공격 포인트 프리미엄
 성장 옵션 = 교환가치 × 0.07 × (24 − 나이) × min(1, 출전 비중 + 0.3)   (23세 이하)</div>
     </div>
     <div class="card">
       <div class="card-h"><h2>핵심 파라미터</h2></div>
       <dl class="kv">
-        <dt>승점 1점의 시장가</dt><dd class="num">${pr.price}억원</dd>
-        <dt>근거</dt><dd>2025 K리그1 연봉 총액 ${fmt.n(pr.leaguePay, 1)}억원 ÷ (2026 승점 합계 − 대체 수준 ${pr.replPts}점 × 11팀)</dd>
+        <dt>승점 1점의 시장가</dt><dd class="num">K리그1 ${pr.price}억원 · K리그2 ${pr.priceK2}억원</dd>
+        <dt>근거</dt><dd>2025 K리그1 연봉 총액 ${fmt.n(pr.leaguePay, 1)}억원 ÷ (2026 승점 합계 − 대체 수준 ${pr.replPts}점 × 11팀). K리그2는 연봉 총액을 ${fmt.n(pr.leaguePayK2, 0)}억원(구단 평균 55억원 추정)으로 놓고 같은 식으로 계산</dd>
         <dt>할인율</dt><dd class="num">${pr.disc * 100}% (무위험 3% + 스포츠 자산 위험 6%)</dd>
         <dt>대체 수준 평점</dt><dd class="num">${pr.qRepl}</dd>
         <dt>시장 배수 보정</dt><dd class="num">× ${pr.calib}</dd>
@@ -1135,6 +1104,8 @@ routes.value = view => {
 
 routes.sources = view => {
   const src = [
+    ["K리그1·2 선수 시즌 기록(출전시간·득점·도움·슈팅·드리블·패스·크로스·경합·태클·인터셉트·클리어링·볼 획득·블락·피파울)", "K리그 데이터 포털 · 부가기록 · 년도별 선수 기록(2026, 90분 이상 출전)", "https://data.kleague.com"],
+    ["K리그1·2 등록 선수 생년월일·국적·키·등번호", "K리그 데이터 포털 · 선수 · 선수목록", "https://data.kleague.com"],
     ["K리그1 최종 순위·득점/도움 순위·감독·경기장·관중", "위키백과 2026 K League 1", "https://en.wikipedia.org/wiki/2026_K_League_1"],
     ["선수 명단·생년월일·출전·득점(서울·울산·전북·강원·포항)", "위키백과 구단별 2026 시즌 문서", "https://en.wikipedia.org/wiki/2026_FC_Seoul_season"],
     ["선수 명단(대전·인천·제주·안양·김천·부천·광주)", "위키백과 구단 문서", "https://en.wikipedia.org/wiki/Daejeon_Hana_Citizen_FC"],
@@ -1157,7 +1128,8 @@ routes.sources = view => {
         <p>${dot(false)} 채운 점은 위 출처의 공개 기록을 그대로 쓴 값입니다.</p>
         <p>${dot(true)} 빈 점은 모델 추정값입니다. 공개되지 않은 출전시간, 세부 이벤트 지표, 트래킹형 피지컬·오프더볼 지표, 계약 만료, 개인 연봉, 구단 운영비가 여기에 해당합니다.</p>
         <p>공개 자료는 사실 정보(순위·득점·출전 등)만 옮겼고, 출처 사이트의 문장이나 자체 평가 수치(예: 이적시장 평가액)는 가져오지 않았습니다.</p>
-        <p>FotMob 기록은 구단별 수집 시점이 9월 중순~12월 초로 달라 최종 기록과 차이가 날 수 있습니다. 득점·도움은 리그 최종 득점 순위가 있으면 그 값을 우선했습니다.</p>
+        <p>선수 출전시간·득점·도움과 공격·패스·수비 지표는 K리그 데이터 포털 기록을 기준으로 합니다(2026-12-08 조회). 포털 기록이 있는 선수는 xG·xA를 슈팅 위치와 키패스로 추정하고, FotMob 공개 xG가 있으면 그 값을 씁니다.</p>
+        <p>K리그2는 공개 연봉과 xG·점유율이 없어 승점 시장가, 팀 xG, 점유율을 추정합니다. 포털 선수목록에 없는 선수(시즌 중 이적 등)는 나이를 추정해 빈 점으로 표시합니다.</p>
       </div></div>
   </section>`;
 };
@@ -1178,7 +1150,7 @@ function searchInit() {
     if (!s) { pop.hidden = true; return; }
     items = [
       ...[...TEAMS, ...K2T].filter(t => t.ko.includes(s) || t.en.toLowerCase().includes(s)).map(t => ({ h: tHref(t), l: t.ko, sub: `${t.league === "K2" ? "K리그2" : "K리그1"} · ${t.rank}위` })),
-      ...[...ALL, ...K2P].filter(p => p.ko.includes(s) || p.en.toLowerCase().includes(s)).slice(0, 12).map(p => ({ h: pHref(p), l: p.ko, sub: `${T[p.team].short} · ${p.roleKo}` })),
+      ...ALL.filter(p => p.ko.includes(s) || p.en.toLowerCase().includes(s)).slice(0, 12).map(p => ({ h: pHref(p), l: p.ko, sub: `${T[p.team].short} · ${p.roleKo}` })),
     ];
     sel = 0;
     pop.innerHTML = items.length ? items.map((it, i) => `<a href="${it.h}" class="${i === sel ? "sel" : ""}">${esc(it.l)}<span class="sp-sub">${esc(it.sub)}</span></a>`).join("") : `<p class="meta" style="padding:10px">결과 없음</p>`;
