@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCY K리그 데이터랩</title>
+<meta name="description" content="K리그 선수·팀 기록, 원화 선수가치(PV), 유사 선수·유사 팀 검색, 데이터 기반 순위를 한 화면에서 봅니다.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side" id="side">
+    <a class="brand" href="#/">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.75" y="4.75" width="18.5" height="14.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 4.75v14.5" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2.75" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      <span>FCY 데이터랩</span>
+    </a>
+    <nav class="nav" id="nav">
+      <p class="nav-label">K리그1 2026</p>
+      <a href="#/" data-r="home"><i data-i="grid"></i>대시보드</a>
+      <a href="#/players" data-r="players"><i data-i="users"></i>선수</a>
+      <a href="#/similar" data-r="similar"><i data-i="git"></i>유사 선수</a>
+      <a href="#/teams" data-r="teams"><i data-i="shield"></i>팀</a>
+      <a href="#/similar-teams" data-r="similar-teams"><i data-i="layers"></i>유사 팀</a>
+      <a href="#/rankings" data-r="rankings"><i data-i="bars"></i>순위</a>
+      <p class="nav-label">하부 리그</p>
+      <a href="#/lower" data-r="lower"><i data-i="stack"></i>K리그2 · K3 · K4</a>
+      <p class="nav-label">기준</p>
+      <a href="#/pv" data-r="pv"><i data-i="won"></i>PV 산정 기준</a>
+      <a href="#/sources" data-r="sources"><i data-i="book"></i>데이터 출처</a>
+    </nav>
+    <div class="side-foot">
+      <span class="src-key"><span class="dot pub"></span>공개 기록</span>
+      <span class="src-key"><span class="dot est"></span>모델 추정</span>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <button class="icon-btn menu" id="menu" aria-label="메뉴"><i data-i="menu"></i></button>
+      <div class="top-title">
+        <h1 id="page-title">대시보드</h1>
+        <p class="meta mono" id="page-meta">2026 시즌 · 12월 7일 기준</p>
+      </div>
+      <label class="search">
+        <i data-i="search"></i>
+        <input id="q" type="search" placeholder="선수·팀 검색" autocomplete="off">
+        <kbd>/</kbd>
+        <div class="search-pop" id="search-pop" hidden></div>
+      </label>
+    </header>
+    <main id="view" class="view"></main>
+  </div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
