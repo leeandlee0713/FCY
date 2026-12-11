@@ -525,6 +525,114 @@ a.stat:hover .arrow { color: var(--sc); }
 .mcard { border-top: 1px solid var(--rc, var(--line)); box-shadow: inset 0 2px 0 var(--rc, transparent); }
 .stat .fig { overflow: visible; text-overflow: clip; }
 
+/* ---------------------------------------------------------------- 팀 분석 고도화 (2026-12) */
+.btn.xs { height: 26px; padding: 0 8px; font-size: 12px; border-radius: var(--r-sm); color: var(--t2); }
+.btn.xs:hover { color: var(--t1); }
+.field.inline { flex-direction: row; align-items: center; gap: 8px; }
+.hide-sm { }
+.pos-t { color: var(--pos); } .neg-t { color: var(--neg); }
+
+/* 팀 목록 */
+.tl-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 24px; }
+.tcard .tc-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.form-badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 4px; font: 600 12px var(--sans); font-variant-numeric: tabular-nums; color: var(--bg); background: var(--tc); }
+.type-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 4px; font-size: 12px; color: var(--t2); border: 1px solid var(--line-2); }
+.tcard .tc-model { margin-top: 8px; min-height: 2.6em; }
+.tcard .tc-nums b small { font-size: 11px; font-weight: 500; color: var(--t3); margin-left: 1px; }
+
+/* 데이터별 팀 순위 */
+.tr-groups { display: grid; gap: 10px; }
+.tr-g { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; align-items: start; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.tr-g:last-child { border-bottom: 0; padding-bottom: 0; }
+.tr-gl { font-size: 12.5px; font-weight: 600; color: var(--t3); line-height: 32px; }
+.rbar { position: relative; height: 12px; background: rgba(255,255,255,.04); border-radius: 2px; }
+.rbar span { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.rbar span.pos { background: var(--pos); } .rbar span.neg { background: var(--neg); }
+.rbar i.zero { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--t2); }
+.rbar i.avg { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 1.5px dashed rgba(255,255,255,.7); }
+.tr-tbl tfoot td { height: 40px; border-top: 1.5px solid var(--line-2); }
+
+/* 유사 게임모델 지도 */
+.g-map { grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); }
+.map-h { align-items: center; }
+.map-ctl { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.seg-wrap { flex-wrap: wrap; margin-bottom: 10px; }
+.map-stage { position: relative; }
+.gm-map .map-frame { fill: none; stroke: rgba(255,255,255,.06); }
+.gm-map .cross { stroke: rgba(255,255,255,.22); stroke-dasharray: 4 5; }
+.gm-map .quad { font: 600 13px var(--sans); fill: rgba(255,255,255,0.16); }
+.gm-map .axl { font: 600 11.5px var(--sans); fill: var(--t2); }
+.gm-map .lbl { font: 600 12px var(--sans); fill: var(--t1); paint-order: stroke; stroke: #000; stroke-width: 3px; stroke-linejoin: round; }
+.gm-map .map-pt { cursor: pointer; outline: none; }
+.gm-map .map-pt.sel .lbl, .gm-map .map-pt.cmp .lbl { font-size: 13px; }
+.gm-map .map-pt:hover circle:nth-of-type(1), .gm-map .map-pt:focus-visible circle:nth-of-type(1) { filter: drop-shadow(0 0 6px rgba(255,255,255,.6)); }
+.gm-map .badge rect { fill: #0b0b0f; stroke-width: 1.2; }
+.gm-map .badge text { font: 700 11px var(--sans); fill: var(--t1); font-variant-numeric: tabular-nums; }
+.gm-map .badge.on rect { stroke-width: 2; }
+.map-tip { position: absolute; z-index: 5; width: 240px; padding: 12px 14px; border-radius: var(--r-md); background: rgba(12,12,16,.97); border: 1px solid var(--line-2); box-shadow: 0 12px 32px rgba(0,0,0,.6); pointer-events: none; font-size: 13px; display: grid; gap: 4px; }
+.map-tip[hidden] { display: none; }
+.map-tip b { font-size: 14px; }
+.map-tip p { margin: 2px 0 4px; color: var(--t2); }
+.map-tip .tip-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--t3); }
+.map-tip .tip-row b { font-size: 12.5px; color: var(--t1); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sim-row { grid-template-columns: 24px minmax(0, 1fr) 64px 34px auto; gap: 10px; }
+.sim-row.on { background: var(--subtle); box-shadow: inset 3px 0 0 var(--accent); }
+.gm-prof td { height: auto; padding-top: 8px; padding-bottom: 8px; white-space: normal; }
+.dv-head, .dv-row { display: grid; grid-template-columns: minmax(110px, 1.3fr) 64px minmax(80px, 1.6fr) 64px; gap: 10px; align-items: center; }
+.dv-head { font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid var(--line-2); margin-bottom: 4px; }
+.dv-head .meta { text-align: center; font-size: 11.5px; }
+.dv-head .r, .dv-v.r { text-align: right; }
+.dv-row { min-height: 34px; font-size: 13px; border-bottom: 1px solid var(--line); }
+.dv-l { color: var(--t2); line-height: 1.3; }
+.dv-v { font-variant-numeric: tabular-nums; font-weight: 600; }
+.dv-bar { position: relative; height: 10px; }
+.dv-bar .z { position: absolute; left: 50%; top: -5px; bottom: -5px; width: 1px; background: var(--t3); }
+.dv-bar span { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.dv-grp { font-size: 12px; font-weight: 600; color: var(--t3); padding: 12px 0 2px; }
+
+/* 팀 상세 */
+.switch { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--t2); user-select: none; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch .sw-track { width: 34px; height: 20px; border-radius: 999px; background: var(--subtle-2); position: relative; transition: background-color .15s var(--ease); }
+.switch .sw-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--t2); transition: transform .15s var(--ease), background-color .15s var(--ease); }
+.switch input:checked + .sw-track { background: var(--accent); }
+.switch input:checked + .sw-track::after { transform: translateX(14px); background: #000; }
+.switch input:focus-visible + .sw-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.occ { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; color: var(--t2); }
+.occ-bar { flex: 1; max-width: 160px; height: 6px; border-radius: 999px; background: var(--subtle-2); overflow: hidden; }
+.occ-bar span { display: block; height: 100%; border-radius: 999px; }
+.roster th.sortable { cursor: pointer; user-select: none; }
+.roster th.sortable:hover { color: var(--t1); }
+.roster th.sortable.on { color: var(--accent); }
+.roster th .sort-i::after { content: "↕"; margin-left: 4px; opacity: .35; font-style: normal; }
+.roster th[data-dir="asc"] .sort-i::after { content: "↑"; opacity: 1; }
+.roster th[data-dir="desc"] .sort-i::after { content: "↓"; opacity: 1; }
+.pitch-wrap .pl { z-index: 1; }
+.pitch-wrap .pl:hover, .pitch-wrap .pl:focus-visible { z-index: 4; }
+.pitch-wrap .pl .pop { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: 168px; padding: 10px 12px; border-radius: var(--r-md); background: rgba(10,10,14,.97); border: 1px solid var(--tc); box-shadow: 0 10px 28px rgba(0,0,0,.6); display: none; text-align: left; gap: 3px; flex-direction: column; pointer-events: none; }
+.pitch-wrap .pl .pop.below { bottom: auto; top: calc(100% + 6px); }
+.pitch-wrap .pl .pop.al { left: 0; transform: none; }
+.pitch-wrap .pl .pop.ar { left: auto; right: 0; transform: none; }
+.pitch-wrap .pl:hover .pop, .pitch-wrap .pl:focus-visible .pop { display: flex; }
+.pitch-wrap .pl .pop b { font-size: 12.5px; margin-bottom: 2px; text-decoration: none; }
+.pitch-wrap .pl .pop span { display: flex; justify-content: space-between; font-size: 12px; color: var(--t1); font-variant-numeric: tabular-nums; }
+.pitch-wrap .pl .pop i { font-style: normal; color: var(--t3); }
+
+@media (max-width: 1023px) {
+  .g-map { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .tl-bar { align-items: stretch; }
+  .tr-g { grid-template-columns: 1fr; gap: 4px; }
+  .tr-gl { line-height: 1.4; }
+  .hide-sm { display: none; }
+  .sim-row { grid-template-columns: 22px minmax(0, 1fr) 30px auto; }
+  .sim-row .bar { display: none; }
+  .dv-head, .dv-row { grid-template-columns: minmax(84px, 1.2fr) 52px minmax(56px, 1fr) 52px; gap: 6px; }
+  .map-ctl { margin-left: 0; width: 100%; }
+  .map-tip { width: 210px; }
+  .gm-map .quad { font-size: 11.5px; }
+  .pitch-wrap .pl .pop { display: none !important; }
 /* ------------------------------------------------------------ KPV 2-Track (선수가치 > KPV) */
 .k-stick { position: sticky; z-index: 20; display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding: 12px 0; margin-top: 12px;
   background: rgba(6, 6, 8, .94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
