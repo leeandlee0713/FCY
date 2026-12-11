@@ -1468,7 +1468,8 @@ const KINTL_KO = { none: "없음", u23: "연령별 대표", nt: "A대표" };
 const KAWARD_KO = { none: "", best11: "베스트11", mvp_or_topscorer: "MVP·득점왕" };
 const KCONTRACT_DEFAULT = 1.5;       // 계약 비공개 시 기본값(년)
 const KMIL_FALLBACK_AGE = 28;        // 병역 확인 불가 한국 선수: 만 28세 이상 군필, 이하 미필로 가정(상무 지원 상한 만 27세)
-const KTIER = [["big", "빅클럽 · 기업구단"], ["mid", "중위권 K1"], ["k2", "K리그2"]];
+// 매수 구단 티어 선택은 화면에서 뺐다(2026-12-12 사용자 요청): 국내 트랙은 엔진 기본값 "big"(계수 1.0)으로만 계산한다.
+const KDOM_TIER = "big";
 const KMKT = [["big5", "유럽 빅5"], ["eu_mid", "유럽 중소 · 2부 · MLS"], ["me", "중동"], ["j1", "일본 J1"], ["csl_new", "중국 CSL"], ["j2", "일본 J2"]];
 const KPOS_GROUP = [["all", "전체", []], ["att", "공격수", ["FW", "WG"]], ["mid", "미드필더", ["AM", "CM", "DM"]], ["def", "수비수", ["FB", "CB"]], ["gk", "골키퍼", ["GK"]]];
 const KAGE = [["", "전체"], ["20", "U-20 (20세 이하)"], ["22", "U-22 (22세 이하)"], ["23", "23세 이하"], ["25", "25세 이하"], ["28", "28세 이하"]];
@@ -1501,16 +1502,15 @@ function kpvInput(p) {
 }
 let KIN = null;
 const kInputs = () => KIN || (KIN = LIVE.map(kpvInput));
-const kCalc = (i, S) => S.t === "g" ? KE.calculateKpvOverseas(i, S.mkt) : KE.calculateKpvDomestic(i, S.tier);
+const kCalc = (i, S) => S.t === "g" ? KE.calculateKpvOverseas(i, S.mkt) : KE.calculateKpvDomestic(i, KDOM_TIER);
 
 // 화면 상태 <-> URL 쿼리
-const KDEF = { t: "d", tier: "big", mkt: "eu_mid", q: "", amin: null, amax: null, pos: [], lg: [], club: [], mil: [], vmin: null, vmax: null, fa: false, bo: false, sort: "value_desc" };
+const KDEF = { t: "d", mkt: "eu_mid", q: "", amin: null, amax: null, pos: [], lg: [], club: [], mil: [], vmin: null, vmax: null, fa: false, bo: false, sort: "value_desc" };
 function kRead(qs) {
   const S = JSON.parse(JSON.stringify(KDEF));
   const num = k => { const v = qs.get(k); return v === null || v === "" || isNaN(+v) ? null : +v; };
   const list = (k, ok) => (qs.get(k) || "").split(",").filter(x => ok.includes(x));
   if (qs.get("t") === "g") S.t = "g";
-  if (KTIER.some(([k]) => k === qs.get("tier"))) S.tier = qs.get("tier");
   if (KMKT.some(([k]) => k === qs.get("mkt"))) S.mkt = qs.get("mkt");
   S.q = qs.get("q") || "";
   S.amin = num("amin"); S.amax = num("amax"); S.vmin = num("vmin"); S.vmax = num("vmax");
@@ -1539,7 +1539,7 @@ const kFilterState = S => ({
 });
 const kWon = v => `${fmt.n(v, 1)}억 원`;
 const kEur = v => `€${fmt.n(v, 2)}M`;
-const kMarketLabel = S => S.t === "g" ? `해외 · ${KMKT.find(([k]) => k === S.mkt)[1]}` : `국내 · ${KTIER.find(([k]) => k === S.tier)[1]}`;
+const kMarketLabel = S => S.t === "g" ? `해외 · ${KMKT.find(([k]) => k === S.mkt)[1]}` : "국내 이적";
 const kSrcLink = s => s && KSUP.src[s] ? `<a class="k-src" href="${KSUP.src[s][1]}" target="_blank" rel="noopener">${esc(KSUP.src[s][0])}</a>` : "";
 function kBadges(r, long) {
   const b = [];
@@ -1562,11 +1562,13 @@ function viewKpv(view) {
       <button data-v="d" role="tab">국내 이적 기준 <b>KPV-D</b></button>
       <button data-v="g" role="tab">해외 진출 기준 <b>KPV-G</b></button>
     </div>
-    <div class="k-buyer"><span class="t3" id="k-buyer-l"></span><div class="chips" id="k-buyer"></div></div>
   </div>
   <div class="filters k-filters">
     <button class="btn fbar" id="f-toggle" aria-expanded="false" aria-controls="f-panel"><i data-i="filter"></i>필터</button>
     <aside class="card fpanel" id="f-panel">
+      <div class="fsec"><h3>매수 시장 <span class="t3">· KPV-G</span></h3>
+        <div class="chips" id="k-mkt">${KMKT.map(([k, l]) => `<button class="chip" data-v="${k}">${l}</button>`).join("")}</div>
+        <p class="note" id="k-mkt-n">해외 진출 기준(KPV-G)에 적용됩니다. 고르면 해외 기준으로 바뀝니다.</p></div>
       <div class="fsec"><h3>연령</h3>
         <div class="chips" id="k-age">${KAGE.map(([v, l]) => `<button class="chip" data-v="${v}">${l}</button>`).join("")}</div>
         <label class="k-slider"><span class="t3">N살 이하 <b class="num" id="k-amax-v"></b></span>
@@ -1622,10 +1624,8 @@ function viewKpv(view) {
   const setOn = (sel, fn) => $$(sel + " .chip, " + sel + " button", view).forEach(c => c.classList.toggle("on", fn(c.dataset.v)));
   function syncControls() {
     setOn("#k-track", v => v === S.t);
-    $("#k-buyer-l", view).textContent = S.t === "g" ? "매수 시장" : "매수 구단 티어";
-    const opts = S.t === "g" ? KMKT : KTIER, cur = S.t === "g" ? S.mkt : S.tier;
-    $("#k-buyer", view).innerHTML = opts.map(([k, l]) => `<button class="chip ${k === cur ? "on" : ""}" data-v="${k}">${l}</button>`).join("");
-    $$("#k-buyer .chip", view).forEach(c => c.onclick = () => { S.t === "g" ? S.mkt = c.dataset.v : S.tier = c.dataset.v; update(); });
+    setOn("#k-mkt", v => v === S.mkt);
+    $("#k-mkt-n", view).hidden = S.t === "g";
     setOn("#k-age", v => S.amin == null && (v === "" ? S.amax == null : +v === S.amax));
     $("#k-amax-r", view).value = S.amax ?? ageMax; $("#k-amax-v", view).textContent = S.amax == null ? "제한 없음" : `${S.amax}세`;
     $("#k-amin", view).value = S.amin ?? ""; $("#k-amax", view).value = S.amax ?? "";
@@ -1702,7 +1702,6 @@ function viewKpv(view) {
       mContract: `잔여 ${r.contractYears}년${r.isContractEstimated ? " (추정치)" : ""}`,
       mMil: `${KMIL_KO[r.militaryStatus]}${r.isMilitaryEstimated ? " (추정치)" : ""}`,
       mIntl: KINTL_KO[r.intlLevel],
-      mTier: KTIER.find(([k]) => k === S.tier)[1],
       mBuyer: KMKT.find(([k]) => k === S.mkt)[1],
       mDistress: "구단 갈등 · 강제 매각 없음",
     }[k];
@@ -1711,11 +1710,11 @@ function viewKpv(view) {
     const i = kInputs().find(x => x.id === id); if (!i) return;
     openId = id; kWrite(S, openId);
     const r = { ...i, kpv: kCalc(i, S) };
-    const dTrack = KE.calculateKpvDomestic(i, S.tier), gTrack = KE.calculateKpvOverseas(i, S.mkt);
+    const dTrack = KE.calculateKpvDomestic(i, KDOM_TIER), gTrack = KE.calculateKpvOverseas(i, S.mkt);
     const b = r.kpv.breakdown;
     const L = Math.log(2.2);
     let run = 1;
-    const fRows = KF.filter(([k]) => b[k] != null).map(([k, l, unit]) => {
+    const fRows = KF.filter(([k]) => b[k] != null && k !== "mTier").map(([k, l, unit]) => {
       const v = b[k]; run *= v;
       if (unit) return `<div class="k-f base"><span class="k-fl">${l}</span><span class="k-fw t3">${esc(factorWhy(k, r))}</span><span class="k-fx num">${fmt.n(v, 2)}억</span><span></span><span class="k-fc num">${fmt.n(run, 2)}억</span></div>`;
       const w = Math.min(50, Math.abs(Math.log(v)) / L * 50);
@@ -1725,7 +1724,7 @@ function viewKpv(view) {
     const p = r.p;
     modal.innerHTML = `<div class="k-m">
       <header class="k-m-h"><div>
-        <div class="eyebrow">${S.t === "g" ? `KPV-G · 해외 진출 · ${esc(KMKT.find(([k]) => k === S.mkt)[1])}` : `KPV-D · 국내 이적 · ${esc(KTIER.find(([k]) => k === S.tier)[1])}`}</div>
+        <div class="eyebrow">${S.t === "g" ? `KPV-G · 해외 진출 · ${esc(KMKT.find(([k]) => k === S.mkt)[1])}` : "KPV-D · 국내 이적"}</div>
         <h2 id="k-m-title">${esc(p.ko)}</h2>
         <p class="t2">${teamTag(p.team)} · ${r.position} ${KPOS_KO[r.position]} · 만 ${r.age}세 · ${r.league === "k2" ? "K리그2" : "K리그1"}</p></div>
         <button class="x-btn" id="k-m-x" aria-label="닫기">×</button></header>
@@ -1733,7 +1732,7 @@ function viewKpv(view) {
       <p class="k-m-rng">협상 구간 <b class="num">${fmt.n(r.kpv.rangeMinKrw, 1)} ~ ${fmt.n(r.kpv.rangeMaxKrw, 1)}억</b> <span class="t3">(기준가 ±20%${r.kpv.isBuyoutCapped ? ", 바이아웃으로 상한" : ""})</span></p>
       <div class="k-m-badges">${kBadges(r, true)}</div>
       <div class="k-m-tracks">
-        <div class="${S.t === "d" ? "on" : ""}"><span class="t3">국내 KPV-D · ${esc(KTIER.find(([k]) => k === S.tier)[1])}</span><b class="num">${kWon(dTrack.valueKrw)}</b></div>
+        <div class="${S.t === "d" ? "on" : ""}"><span class="t3">국내 KPV-D</span><b class="num">${kWon(dTrack.valueKrw)}</b></div>
         <div class="${S.t === "g" ? "on" : ""}"><span class="t3">해외 KPV-G · ${esc(KMKT.find(([k]) => k === S.mkt)[1])}</span><b class="num">${kWon(gTrack.valueKrw)}</b></div>
       </div>
       <h3 class="k-m-sec">가치 산출 요인 분해</h3>
@@ -1757,6 +1756,7 @@ function viewKpv(view) {
   modal.addEventListener("click", e => { if (e.target === modal) modal.close(); });
 
   // 이벤트
+  $$("#k-mkt .chip", view).forEach(c => c.onclick = () => { S.mkt = c.dataset.v; S.t = "g"; update(); });
   $$("#k-track button", view).forEach(c => c.onclick = () => { S.t = c.dataset.v; update(); });
   $$("#k-age .chip", view).forEach(c => c.onclick = () => { S.amin = null; S.amax = c.dataset.v === "" ? null : +c.dataset.v; update(); });
   $("#k-amax-r", view).oninput = e => { S.amax = +e.target.value >= ageMax ? null : +e.target.value; update(); };
@@ -1782,7 +1782,7 @@ function viewKpv(view) {
   $("#k-fa", view).onchange = e => { S.fa = e.target.checked; update(); };
   $("#k-q", view).oninput = e => { S.q = e.target.value; kWrite(S, openId); draw(); };
   $("#k-sort", view).onchange = e => { S.sort = e.target.value; update(); };
-  $("#k-reset", view).onclick = () => { Object.assign(S, JSON.parse(JSON.stringify(KDEF)), { t: S.t, tier: S.tier, mkt: S.mkt }); update(); };
+  $("#k-reset", view).onclick = () => { Object.assign(S, JSON.parse(JSON.stringify(KDEF)), { t: S.t, mkt: S.mkt }); update(); };
   $("#f-toggle", view).onclick = e => { const pn = $("#f-panel", view); const o = pn.classList.toggle("open"); e.currentTarget.setAttribute("aria-expanded", o); };
 
   syncControls(); draw();
