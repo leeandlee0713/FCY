@@ -639,7 +639,7 @@ const GM_SHORT = { pass: "패스", acc: "패스 성공", gklong: "GK 롱킥", ba
   deep: "걷어내기", height: "전방 수비", cbm: "센터백", stm: "스트라이커" };
 
 function gmScatter({ pts, sel, cmp, near, sims, axisL, quad, cx, cy, w = 760, hgt = 480 }) {
-  const pad = { l: 26, r: 26, t: 30, b: 30 };
+  const pad = { l: 26, r: 26, t: 46, b: 46 };
   const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
   const x0 = Math.min(...xs, cx), x1 = Math.max(...xs, cx), y0 = Math.min(...ys, cy), y1 = Math.max(...ys, cy);
   const xr = (x1 - x0) || 1, yr = (y1 - y0) || 1;
@@ -661,8 +661,8 @@ function gmScatter({ pts, sel, cmp, near, sims, axisL, quad, cx, cy, w = 760, hg
   g += `<text class="axl" transform="translate(${pad.l - 10} ${CY}) rotate(-90)" text-anchor="middle">← ${esc(axisL.l)}</text>`;
   g += `<text class="axl" x="${CX}" y="${pad.t - 12}" text-anchor="middle">↑ ${esc(axisL.t)}</text>`;
   g += `<text class="axl" x="${CX}" y="${hgt - pad.b + 22}" text-anchor="middle">↓ ${esc(axisL.b)}</text>`;
-  if (axisL.yn) g += `<text class="axt" x="${pad.l}" y="${pad.t - 12}">세로축 · ${esc(axisL.yn)}</text>`;
-  if (axisL.xn) g += `<text class="axt" x="${w - pad.r}" y="${hgt - pad.b + 22}" text-anchor="end">가로축 · ${esc(axisL.xn)}</text>`;
+  if (axisL.yn) g += `<text class="axt" x="${pad.l}" y="14">세로축 · ${esc(axisL.yn)}</text>`;
+  if (axisL.xn) g += `<text class="axt" x="${w - pad.r}" y="${hgt - 6}" text-anchor="end">가로축 · ${esc(axisL.xn)}</text>`;
   // 연결선 + 유사도 배지
   const ps = pts.find(p => p.id === sel);
   const linkIds = [...new Set([...near, cmp])].filter(id => id !== sel);
