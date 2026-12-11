@@ -49,9 +49,11 @@ const P = Object.fromEntries(ALL.map(p => [p.id, p]));
 const LIVE = ALL.filter(p => !p.left);                 // 두 리그 현 소속 선수
 const ACTIVE = LIVE.filter(p => p.league === "K1");
 const K2P = LIVE.filter(p => p.league === "K2");
-const MET = Object.fromEntries(D.metrics.map(([k, l, u, g]) => [k, { k, l, u, g }]));
-const GKMET = Object.fromEntries(D.gkMetrics.map(([k, l, u, g]) => [k, { k, l, u, g }]));
-const GROUPS = { att: ["공격", INK], pas: ["패스", INK], def: ["수비", INK], phy: ["피지컬 · 트래킹", INK], off: ["오프더볼", INK], gk: ["골키핑", INK] };
+// 지표 정의 다섯째 값이 1이면 낮을수록 좋은 지표(볼미스·파울·오프사이드·실점 등): 백분위를 뒤집는다
+const MET = Object.fromEntries(D.metrics.map(([k, l, u, g, rev]) => [k, { k, l, u, g, rev: !!rev }]));
+const GKMET = Object.fromEntries(D.gkMetrics.map(([k, l, u, g, rev]) => [k, { k, l, u, g, rev: !!rev }]));
+const isRev = (p, k) => !!((p && p.role === "GK" ? GKMET[k] || MET[k] : MET[k] || GKMET[k]) || {}).rev;
+const GROUPS = { att: ["공격", INK], pas: ["패스", INK], def: ["수비", INK], sp: ["세트피스", INK], phy: ["피지컬 · 트래킹", INK], off: ["오프더볼", INK], gk: ["골키핑", INK] };
 const ROLES = [["GK", "GK"], ["CB", "CB"], ["FB", "풀백"], ["DM", "DM"], ["CM", "CM"], ["AM", "AM"], ["W", "윙어"], ["ST", "ST"]];
 const LG = {
   k1: { key: "k1", name: "K리그1", color: C.c3, teams: TEAMS, players: ACTIVE, full: true },
@@ -68,6 +70,7 @@ const fmt = {
     const meta = MET[k] || GKMET[k];
     if (!meta) return fmt.n(v, 1);
     if (meta.u === "%") return fmt.n(v, 1);
+    if (meta.u === "점") return fmt.n(v, 0);
     if (meta.u === "m/90") return fmt.n(v, 0);
     if (k === "acp90") return fmt.n(v, 1);
     return fmt.n(v, 2);
@@ -95,10 +98,11 @@ function pct(p, k) {
   if (v == null || !arr.length) return null;
   let lo = 0; while (lo < arr.length && arr[lo] < v) lo++;
   let hi = lo; while (hi < arr.length && arr[hi] === v) hi++;
-  return Math.round(((lo + hi) / 2) / arr.length * 100);
+  const pc = Math.round(((lo + hi) / 2) / arr.length * 100);
+  return isRev(p, k) ? 100 - pc : pc;
 }
 function groupPct(p, g) {
-  const ks = (p.role === "GK" ? D.gkMetrics : D.metrics).filter(m => m[3] === g).map(m => pct(p, m[0])).filter(v => v != null);
+  const ks = (p.role === "GK" ? D.gkMetrics : D.metrics).filter(m => m[3] === g && g !== "sp").map(m => pct(p, m[0])).filter(v => v != null);
   return ks.length ? ks.reduce((a, b) => a + b, 0) / ks.length : 0;
 }
 
@@ -340,22 +344,23 @@ function mcard(a, b, pill, c, score, d, foot) {
 
 function leagueTable(list, lg) {
   const full = lg.full;
-  return `<table class="tbl"><thead><tr><th>#</th><th>팀</th><th class="r">경기</th><th class="r">승</th><th class="r">무</th><th class="r">패</th><th class="r">득</th><th class="r">실</th><th class="r">득실</th><th class="r">승점</th>${full ? `<th class="r">xG</th><th class="r">점유율</th>` : `<th>감독</th>`}<th class="r">인건비</th><th>비고</th></tr></thead><tbody>
+  return `<table class="tbl"><thead><tr><th>#</th><th>팀</th><th class="r">경기</th><th class="r">승</th><th class="r">무</th><th class="r">패</th><th class="r">득</th><th class="r">실</th><th class="r">득실</th><th class="r">승점</th>${full ? `<th class="r" title="K리그 데이터 포털 np-xG, 90분당">xG/90</th><th class="r">점유율</th>` : `<th>감독</th>`}<th class="r">인건비</th><th>비고</th></tr></thead><tbody>
   ${list.map(t => `<tr class="link" data-href="${tHref(t)}">
     <td class="rank-n">${t.rank}</td><td>${teamTag(t.id)}</td>
     <td class="r num">${t.p}</td><td class="r num">${t.w}</td><td class="r num">${t.d}</td><td class="r num">${t.l}</td>
     <td class="r num">${t.gf}</td><td class="r num">${t.ga}</td><td class="r num">${fmt.sgn(t.gf - t.ga)}</td>
     <td class="r num" style="color:var(--t1);font-weight:600">${t.pts}</td>
-    ${full ? `<td class="r num">${t.xg ?? "–"}</td><td class="r num">${t.poss ?? "–"}%</td>` : `<td class="t2">${esc(t.manager || "")}</td>`}
+    ${full ? `<td class="r num" title="np-xG ${t.xg} · ${t.xgP}경기">${fmt.n(t.xg90, 2)}</td><td class="r num">${fmt.n(t.poss, 1)}%</td>` : `<td class="t2">${esc(t.manager || "")}</td>`}
     <td class="r num">${t.pay ? fmt.won(t.pay) : "–"}</td>
     <td>${t.note ? (/승격|우승/.test(t.note) ? `<span class="pill up">${esc(t.note)}</span>` : /강등|최하위|승강/.test(t.note) ? `<span class="pill down">${esc(t.note)}</span>` : `<span class="meta">${esc(t.note)}</span>`) : ""}</td></tr>`).join("")}
   </tbody></table>`;
 }
-function lowerTable(list) {
+function lowerTable(list, key) {
+  const note = key && D.lowerNote && D.lowerNote[key];
   return `<table class="tbl"><thead><tr><th>#</th><th>팀</th><th class="r">경기</th><th class="r">승</th><th class="r">무</th><th class="r">패</th><th class="r">득</th><th class="r">실</th><th class="r">승점</th><th>비고</th></tr></thead><tbody>
   ${list.map(t => `<tr><td class="rank-n">${t.rank}</td><td><b style="font-weight:500">${esc(t.ko)}</b></td>
     <td class="r num">${t.p}</td><td class="r num">${t.w}</td><td class="r num">${t.d}</td><td class="r num">${t.l}</td><td class="r num">${t.gf}</td><td class="r num">${t.ga}</td>
-    <td class="r num" style="color:var(--t1);font-weight:600">${t.pts}</td><td class="meta">${esc(t.note || "")}</td></tr>`).join("")}</tbody></table>`;
+    <td class="r num" style="color:var(--t1);font-weight:600">${t.pts}</td><td class="meta">${esc(t.note || "")}</td></tr>`).join("")}</tbody></table>${note ? `<p class="meta" style="margin-top:12px">${esc(note)}</p>` : ""}`;
 }
 
 // ------------------------------------------------------------ TEAM FEATURES · 유사 게임모델
@@ -410,7 +415,8 @@ function similarTeams(lg, t0) {
 }
 const T_RANK_ALL = [
   ["pts", "승점", t => t.pts, 0], ["gd", "득실차", t => t.gf - t.ga, 0], ["gf", "득점", t => t.gf, 0], ["ga", "실점(적은 순)", t => -t.ga, 0],
-  ["xg", "xG", t => t.xg, 1], ["xgd", "득점 − xG", t => t.gf - t.xg, 1], ["poss", "점유율", t => t.poss, 1], ["squadPv", "스쿼드 PV", t => t.squadPv, 0],
+  ["xg90", "np-xG (90분당)", t => t.xg90, 2], ["xgd", "90분당 득점 − np-xG", t => t.gf / t.p - t.xg90, 2], ["poss", "점유율", t => t.poss, 1],
+  ["att", "평균 관중", t => t.att, 0], ["occ", "좌석 점유율(%)", t => t.occ, 1], ["squadPv", "스쿼드 PV", t => t.squadPv, 0],
   ["pay", "인건비", t => t.pay, 1], ["ptsPer10", "인건비 10억원당 승점", t => t.ptsPer10, 2], ["avgAge", "평균 나이(낮은 순)", t => -t.avgAge, 1],
   ["u23Share", "U23 출전 비중", t => t.u23Share * 100, 0], ["shots", "경기당 슈팅", t => t.style.shots, 1], ["cross", "경기당 크로스", t => t.style.cross, 1],
   ["direct", "롱패스 비중", t => t.style.direct * 100, 1], ["tilt", "공격지역 패스 비중", t => t.style.tilt, 1], ["press", "경기당 볼 탈취", t => t.style.press, 1],
@@ -438,12 +444,12 @@ function viewTeams(view, lg, tab, id) {
           <div><span>득실</span><b>${fmt.sgn(t.gf - t.ga)}</b></div>
           <div><span>${lg.full ? "스쿼드 PV" : "인건비"}</span><b>${lg.full ? fmt.n(t.squadPv, 0) : t.pay ? fmt.n(t.pay, 0) : "–"}</b></div>
         </div></a>`).join("")}</section>
-    <section class="card" style="margin-top:24px"><div class="card-h"><h2>최종 순위</h2><span class="meta">${lg.key === "k1" ? "xG·점유율은 FotMob 기준" : "xG·점유율은 포털 기록으로 추정"}</span></div>
+    <section class="card" style="margin-top:24px"><div class="card-h"><h2>최종 순위</h2><span class="meta">np-xG·점유율은 K리그 데이터 포털 공식 기록 · ${lg.key === "k1" ? "xG는 90분당" : "xG는 90분당(서울E·대구 34경기, 부산·화성 33경기로 PO 포함)"}</span></div>
       <div class="tbl-wrap">${leagueTable(lg.teams, lg)}</div></section>
     ${lg.key === "k2" ? `<section class="card" style="margin-top:24px"><div class="card-h"><h2>참고 · K3 · K4리그</h2><span class="meta">세미프로 3·4부</span></div>
       <div class="tabs" id="lw"><button class="on" data-v="k3">K3리그</button><button data-v="k4">K4리그</button></div>
-      <div class="tbl-wrap" id="lwt" style="margin-top:12px">${lowerTable(D.k3)}</div></section>` : ""}`;
-  $$("#lw button", box).forEach(b => b.onclick = () => { $$("#lw button", box).forEach(x => x.classList.toggle("on", x === b)); $("#lwt", box).innerHTML = lowerTable(D[b.dataset.v]); });
+      <div class="tbl-wrap" id="lwt" style="margin-top:12px">${lowerTable(D.k3, "k3")}</div></section>` : ""}`;
+  $$("#lw button", box).forEach(b => b.onclick = () => { $$("#lw button", box).forEach(x => x.classList.toggle("on", x === b)); $("#lwt", box).innerHTML = lowerTable(D[b.dataset.v], b.dataset.v); });
   linkRows(box);
 }
 
@@ -538,11 +544,11 @@ function viewTeam(view, lg, id) {
   const roster = ALL.filter(p => p.team === id).sort((a, b) => b.min - a.min);
   const st = t.style;
   const k2 = lg.key === "k2";
-  const sv = (x, key) => key === "poss" ? x.poss : key === "xg" ? x.xg : x.gm[key];
+  const sv = (x, key) => key === "poss" ? x.poss : key === "xg90" ? x.xg90 : x.gm[key];
   // [라벨, 키, 단위, 낮을수록 좋음, 추정 여부, 소수 자릿수, 표시 배율, 국면]
   const styleRows = [
-    ["점유율", "poss", "%", false, k2, 1, 1, ""], ["xG", "xg", "", false, k2, 1, 1, ""],
-    ...GM_F.map(([key, l, m, u, d]) => [l, key, u, false, k2 && key === "intens", d, 1, m]),
+    ["점유율", "poss", "%", false, false, 1, 1, ""], ["np-xG (90분당)", "xg90", "", false, false, 2, 1, ""],
+    ...GM_F.map(([key, l, m, u, d]) => [l, key, u, false, false, d, 1, m]),
   ].map(([l, key, u, inv, est, d, mul, m]) => {
     const vals = lg.teams.map(x => sv(x, key)), v = sv(t, key);
     const lo = Math.min(...vals), hi = Math.max(...vals);
@@ -552,8 +558,8 @@ function viewTeam(view, lg, id) {
   view.innerHTML = head + `
   <section class="grid g-stats">
     ${stat({ label: `순위 · 승점 ${dot(false)}`, fig: `${t.rank}위`, sub: `${t.w}승 ${t.d}무 ${t.l}패 · 경기당 ${fmt.n(t.ppg, 2)}점`, tag: `${t.pts}점` })}
-    ${stat({ label: `득점 · 실점 ${dot(false)}`, fig: `${t.gf} / ${t.ga}`, sub: `xG ${t.xg} · 득점−xG ${fmt.sgn(t.gf - t.xg, 1)}`, tag: fmt.sgn(t.gf - t.ga) })}
-    ${stat({ label: `선수단 인건비 ${dot(t.paySrc !== "pub")}`, fig: t.pay ? fmt.n(t.pay, 1) : "–", unit: "억원", sub: esc(t.payNote), tag: t.ptsPer10 ? `10억당 ${t.ptsPer10}점` : "" })}
+    ${stat({ label: `득점 · 실점 ${dot(false)}`, fig: `${t.gf} / ${t.ga}`, sub: `np-xG ${fmt.n(t.xg, 1)}(${t.xgP}경기) · 90분당 ${fmt.n(t.xg90, 2)}`, tag: fmt.sgn(t.gf - t.ga) })}
+    ${stat({ label: `선수단 인건비 ${dot(t.paySrc !== "official-2025")}`, fig: t.pay ? fmt.n(t.pay, 1) : "–", unit: "억원", sub: esc(t.payNote), tag: t.ptsPer10 ? `10억당 ${t.ptsPer10}점` : "" })}
     ${stat({ label: `구단 운영비 ${dot(true)}`, fig: t.budget ? fmt.n(t.budget, 0) : "–", unit: t.budget ? "억원" : "", sub: t.budget ? "인건비 비중으로 역산" : t.id === "GIM" ? "국군체육부대 예산" : "인건비 공개 자료 없음", tag: `PV ${fmt.n(t.squadPv, 0)}억` })}
   </section>
 
@@ -566,7 +572,7 @@ function viewTeam(view, lg, id) {
       <h3 class="group-h" style="--c:${t.color};margin-top:22px">국면별 세부 지표</h3>
       <div class="pct-list">${styleRows.map((r, i) => `${r.m && (i === 0 || styleRows[i - 1].m !== r.m) ? `<div class="meta" style="margin:10px 0 2px">${GM_MOM[r.m]}</div>` : ""}<div class="pct-row"><span class="lab">${dot(r.est)}${esc(r.l)}</span>${bar(0.08 + r.frac * 0.92, 1, r.rank <= 3 ? ACC : r.rank > lg.teams.length - 3 ? "var(--n-pink)" : "rgba(255,255,255,.42)")}
           <span class="v">${fmt.n(r.v, r.d)}${r.u}</span><span class="p">${r.rank}위</span></div>`).join("")}</div>
-      <p class="note" style="margin-top:12px">${k2 ? "점유율은 경기당 패스 시도로, xG는 슈팅 위치로 추정했습니다(수비 행동 환산에도 추정 점유율 사용)." : "점유율·xG는 FotMob 공개값입니다."} 게임모델 지표 18개는 K리그1·2 모든 구단에 같은 공식(K리그 데이터 포털 선수 기록 합계, 90분 이상 출전)으로 계산했습니다. 순위는 값이 큰 순서이며 좋고 나쁨이 아니라 성향을 뜻합니다. 막대는 ${lg.name} 안 최저~최고 구간입니다.</p>
+      <p class="note" style="margin-top:12px">점유율과 기대득점(np-xG)은 K리그 데이터 포털 공식 기록입니다. 경기 수가 다른 팀(플레이오프 포함)이 있어 xG는 90분당 값으로 비교합니다. 게임모델 지표 18개는 K리그1·2 모든 구단에 같은 공식(K리그 데이터 포털 선수 기록 합계, 90분 이상 출전)으로 계산했습니다. 순위는 값이 큰 순서이며 좋고 나쁨이 아니라 성향을 뜻합니다. 막대는 ${lg.name} 안 최저~최고 구간입니다.</p>
     </div>
     ${radarCard}
   </section>
@@ -585,9 +591,9 @@ function viewTeam(view, lg, id) {
     ${simCard}
     <div class="card"><div class="card-h"><h2>구단 정보</h2></div>
       <dl class="kv">
-        <dt>연고</dt><dd>${esc(t.city)}</dd><dt>경기장</dt><dd>${esc(t.stadium)} · ${fmt.n(t.cap)}석</dd>
+        <dt>연고</dt><dd>${esc(t.city)}</dd><dt>경기장</dt><dd>${esc(t.stadium)} · 실좌석 ${fmt.n(t.cap)}석</dd>
         <dt>창단</dt><dd>${t.founded}</dd><dt>운영 형태</dt><dd>${esc(t.owner)}</dd>
-        <dt>평균 관중</dt><dd>${t.att ? fmt.n(t.att) + "명" : "공개 자료 미확보"}</dd>
+        <dt>평균 관중</dt><dd>${t.att ? `${fmt.n(t.att)}명 · 좌석 점유율 ${fmt.n(t.occ, 1)}%` : "공개 자료 미확보"}</dd>
         <dt>평균 나이</dt><dd>${t.avgAge}세 (출전시간 가중)</dd><dt>외국인</dt><dd>${t.foreign}명</dd>
         <dt>U23 출전 비중</dt><dd>${Math.round(t.u23Share * 100)}%</dd><dt>스쿼드 PV</dt><dd>${fmt.won(t.squadPv)}</dd>
       </dl></div>
@@ -596,7 +602,7 @@ function viewTeam(view, lg, id) {
   <section class="card"><div class="card-h"><h2>선수단</h2><span class="meta">${roster.length}명 · 출전시간 순</span></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>선수</th><th>포지션</th><th class="r">나이</th><th class="r">출전</th><th class="r">출전시간</th><th class="r">득점</th><th class="r">도움</th><th class="r">평점</th><th class="r">계약</th><th class="r">PV</th></tr></thead><tbody>
     ${roster.map(p => `<tr class="link" data-href="${pHref(p)}"><td>${pname(p, p.left ? `시즌 중 이적 · ${p.left}` : psub(p))}</td><td>${esc(p.roleKo)}</td>
-      <td class="r num">${fmt.n(p.age, 1)}</td><td class="r num">${p.st}+${p.sb} ${dot(isEst(p, "apps"))}</td><td class="r num">${fmt.n(p.min)} ${dot(isEst(p, "min"))}</td>
+      <td class="r num">${fmt.n(p.age, 1)}</td><td class="r num">${p.apps ?? `${p.st}+${p.sb}`} ${dot(isEst(p, "apps"))}</td><td class="r num">${fmt.n(p.min)} ${dot(isEst(p, "min"))}</td>
       <td class="r num">${p.g}</td><td class="r num">${p.a}</td><td class="r num">${fmt.n(p.q, 2)}</td><td class="r num">${p.contract}</td><td class="r num">${fmt.won(p.pv)}</td></tr>`).join("")}
     </tbody></table></div></section>`;
   linkRows(view);
@@ -745,7 +751,8 @@ function playerFilter(box, lg, F, advanced) {
 
 const P_RANK = [
   ["pv", "PV(억원)", p => p.pv, "won"], ["q", "평점", p => p.q, 2], ["ga", "공격 포인트", p => p.g + p.a, 0], ["g", "득점", p => p.g, 0], ["a", "도움", p => p.a, 0],
-  ...D.metrics.map(([k, l, u]) => [k, `${l} (${u})`, p => p.m[k], "m"]),
+  ["ap", "ADIDAS POINT (시즌 누적)", p => p.ap, 0], ["ap90", "ADIDAS POINT (90분당)", p => p.ap != null && p.min ? p.ap / p.min * 90 : null, 0],
+  ...D.metrics.map(([k, l, u, , rev]) => [k, `${l} (${u})${rev ? " · 낮은 순" : ""}`, p => p.m[k], "m"]),
   ["value", "가성비(PV ÷ 추정 연봉)", p => p.wage ? p.pv / p.wage : null, 2],
 ];
 const K2_RANK = [["ga", "공격 포인트", p => p.g + p.a, 0], ["g", "득점", p => p.g, 0], ["a", "도움", p => p.a, 0]];
@@ -764,7 +771,7 @@ function playerRank(box, lg, S) {
   const draw = () => {
     const [k, l, f, d] = opts.find(o => o[0] === S.m);
     const list = lg.players.filter(p => (S.role === "all" || p.role === S.role) && (!lg.full || p.min >= S.minMin) && f(p) != null)
-      .sort((a, b) => f(b) - f(a)).slice(0, 50);
+      .sort((a, b) => (MET[k] && MET[k].rev ? f(a) - f(b) : f(b) - f(a))).slice(0, 50);
     const max = Math.max(...list.map(f), .001);
     const estK = MET[k] ? (p => !p.mReal.includes(k)) : k === "q" ? (p => isEst(p, "rt")) : k === "pv" || k === "value" ? () => true : () => false;
     const show = v => d === "won" ? fmt.won(v) : d === "m" ? fmt.m(k, v) : fmt.n(v, d);
@@ -866,18 +873,20 @@ function viewPlayer(view, lg, id) {
       </div>
       <div class="facts">
         <div><div class="k">나이 ${dot(isEst(p, "age"))}</div><div class="v">${fmt.n(p.age, 1)}</div></div>
-        <div><div class="k">출전 ${dot(isEst(p, "apps"))}</div><div class="v">${p.st}<span class="t3">+${p.sb}</span></div></div>
+        <div><div class="k">출전 ${dot(isEst(p, "apps"))}</div><div class="v">${p.apps ?? `${p.st}<span class="t3">+${p.sb}</span>`}</div></div>
         <div><div class="k">출전시간 ${dot(isEst(p, "min"))}</div><div class="v">${fmt.n(p.min)}분</div></div>
         <div><div class="k">평점 ${dot(isEst(p, "rt"))}</div><div class="v">${fmt.n(p.q, 2)}</div></div>
         <div><div class="k">${gk ? "클린시트" : "득점"} ${dot(false)}</div><div class="v">${gk ? (p.real.cs ?? "–") : p.g}</div></div>
-        <div><div class="k">${gk ? "선방률" : "도움"} ${dot(gk ? !p.real.svp : false)}</div><div class="v">${gk ? fmt.n(p.m.svp, 1) + "%" : p.a}</div></div>
+        <div><div class="k">${gk ? "실점" : "도움"} ${dot(gk ? p.real.ga == null : false)}</div><div class="v">${gk ? (p.real.ga ?? "–") : p.a}</div></div>
         <div><div class="k">계약 만료 ${dot(true)}</div><div class="v">${p.contract}</div></div>
         <div><div class="k">추정 연봉 ${dot(true)}</div><div class="v">${p.wage != null ? fmt.won(p.wage) : "–"}</div></div>
       </div>
-      ${p.real.xg != null || p.real.xa != null || p.real.cc != null ? `<p class="note" style="margin-top:12px">시즌 누적 공개 기록: ${[
-        p.real.xg != null ? `xG ${p.real.xg}` : "", p.real.xa != null ? `xA ${p.real.xa}` : "",
-        p.real.cc != null ? `찬스 메이킹 ${p.real.cc}회` : "", p.real.bcc != null ? `빅찬스 메이킹 ${p.real.bcc}회` : "",
-        p.real.rt != null ? `FotMob 평점 ${p.real.rt}` : ""].filter(Boolean).join(" · ")}</p>` : ""}
+      ${p.real.xg != null || p.ap != null ? `<p class="note" style="margin-top:12px">시즌 누적 공식 기록(K리그 데이터 포털): ${[
+        p.real.xg != null ? `np-xG ${fmt.n(p.real.xg, 2)} · PK 제외 득점 ${p.real.npg}` : "",
+        p.ap != null ? `ADIDAS POINT ${fmt.n(p.ap)}점(공격 ${fmt.n(p.apAtt)} · 패스 ${fmt.n(p.apPas)} · 수비 ${fmt.n(p.apDef)}${gk ? ` · 골키퍼 ${fmt.n(p.apGk)}` : ""})` : "",
+        p.yc != null ? `경고 ${p.yc} · 퇴장 ${p.rc}` : ""].filter(Boolean).join(" · ")}</p>` : ""}
+      ${p.split ? `<p class="note" style="margin-top:8px">시즌 중 이적: ${p.split.map(x => `${esc(T[x.team].short)} ${fmt.n(x.min)}분 ${x.g}골 ${x.a}도움`).join(" → ")}. 위 기록과 지표는 두 구단 합계입니다.</p>` : ""}
+      ${p.other ? `<p class="note" style="margin-top:8px">다른 리그 기록: ${p.other.map(x => `<a href="#/${x.league === "K2" ? "k2" : "k1"}/player/${x.id}">${x.league === "K2" ? "K리그2" : "K리그1"} ${esc(T[x.team].short)}</a> ${fmt.n(x.min)}분 ${x.g}골 ${x.a}도움`).join(" · ")} (리그별로 따로 셉니다)</p>` : ""}
     </div>
     <div class="card">
       <div class="card-h" style="margin-bottom:0"><h2>PV · 선수가치</h2><a class="more" href="#/value">산정 기준</a></div>
@@ -1137,7 +1146,7 @@ routes.value = view => {
     <div class="card-h"><h2>한계와 해석</h2></div>
     <div class="prose">
       <p><b>계약 만료일은 공개되지 않아 나이·시즌 중 이적 여부로 추정했습니다.</b> 계약 계수가 PV에 크게 작용하므로 실제 계약 정보가 생기면 가장 먼저 바꿔야 할 입력입니다.</p>
-      <p><b>평점은 FotMob 공개 평점이 있으면 60%, 출전·공격 생산·팀 성적으로 만든 모델 평점을 40% 섞습니다.</b> 공개 평점이 없는 선수는 모델 평점만 써서 불확실성 범위를 넓게 잡습니다.</p>
+      <p><b>평점은 출전 비중·공격 생산·팀 성적·포털 경기 기록에 K리그 공식 ADIDAS POINT(90분당, 같은 리그·포지션 그룹 안 표준점수)를 더한 모델 평점입니다.</b> 골키퍼는 90분당 실점을 리그 평균과 비교해 더합니다. 시즌 중 해외로 떠나 ADIDAS POINT 집계에서 빠진 선수는 포털 경기 기록만으로 평가합니다.</p>
       <p>병역 미필 리스크, 국가대표 경력, 유니폼 판매 같은 상업 가치는 공개 자료가 부족해 반영하지 않았습니다. 해외 이적 가능성이 높은 24세 이하 국내 선수에게만 1.15배 프리미엄을 줍니다.</p>
       <p>김천상무 선수는 원소속 구단의 권리를 기준으로 계산합니다. 임대 선수의 PV도 원소속 구단 자산 기준입니다.</p>
     </div>
@@ -1147,19 +1156,19 @@ routes.value = view => {
 };
 
 routes.sources = view => {
+  const NW = "https://namu.wiki/w/";
   const src = [
-    ["K리그1·2 선수 시즌 기록(출전시간·득점·도움·슈팅·드리블·패스·크로스·경합·태클·인터셉트·클리어링·볼 획득·블락·피파울)", "K리그 데이터 포털 · 부가기록 · 년도별 선수 기록(2026, 90분 이상 출전)", "https://data.kleague.com"],
-    ["K리그1·2 등록 선수 생년월일·국적·키·등번호", "K리그 데이터 포털 · 선수 · 선수목록", "https://data.kleague.com"],
-    ["K리그1 최종 순위·득점/도움 순위·감독·경기장·관중", "위키백과 2026 K League 1", "https://en.wikipedia.org/wiki/2026_K_League_1"],
-    ["선수 명단·생년월일·출전·득점(서울·울산·전북·강원·포항)", "위키백과 구단별 2026 시즌 문서", "https://en.wikipedia.org/wiki/2026_FC_Seoul_season"],
-    ["선수 명단(대전·인천·제주·안양·김천·부천·광주)", "위키백과 구단 문서", "https://en.wikipedia.org/wiki/Daejeon_Hana_Citizen_FC"],
-    ["시즌 세부 기록(평점·xG·xA·출전시간·수비·골키퍼 지표)", "FotMob 구단 통계(구단별 상위 3명 공개분)", "https://www.fotmob.com/teams/92630/stats/fc-seoul"],
-    ["팀 xG·점유율", "FotMob K리그1 2026 팀 통계", "https://www.fotmob.com/leagues/9080/stats/season/30957/teams/expected_goals_team/team/245905/gwangju-teams"],
-    ["2025 구단 연봉 총액·1인 평균", "한국프로축구연맹 공개, 경인일보·트위그 보도", "https://www.kyeongin.com/article/1757538"],
-    ["K리그2 최종 순위", "futbol24", "https://www.futbol24.com/national/South-Korea/K-League-2/2026"],
-    ["K리그2 승격·플레이오프", "톱스타뉴스·데일리안 보도", "https://www.topstarnews.net/news/articleView.html?idxno=16288930"],
-    ["K3·K4 순위", "futbol24", "https://www.futbol24.com/national/South-Korea/K3-League/2026"],
-    ["오베르단 이적료 21억원", "위키백과 2026 전북현대 시즌 문서", "https://en.wikipedia.org/wiki/2026_Jeonbuk_Hyundai_Motors_season"],
+    ["K리그1·2 최종 순위·득점·도움, 팀 점유율, 팀·선수 기대득점(np-xG), 선수 부가기록(슈팅·드리블·패스·크로스·경합·태클·차단·볼미스·세트피스·파울), ADIDAS POINT, 골키퍼 실점·클린시트", "K리그 데이터 포털(부가기록·공식기록, 2026 시즌, 90분 이상 출전)", "https://portal.kleague.com"],
+    ["K리그1·2 등록 선수 생년월일·국적·키·등번호", "K리그 데이터 포털 · 선수목록", "https://portal.kleague.com"],
+    ["K리그1·2 공식 관중(정규 라운드 평균)", "K리그 공식 홈페이지 · 관중 기록", "https://www.kleague.com/record/audience.do"],
+    ["2025 구단 연봉 총액", "K리그 공식 홈페이지 · 2025시즌 연봉 공개 공지", "https://www.kleague.com/news_view.do?seq=93936&category=notice&orderBy=seq&viewOption=list&page=1"],
+    ["K리그1 시즌 개요·감독·플레이오프", "나무위키 · 하나은행 K리그1 2026", NW + encodeURIComponent("하나은행 K리그1 2026")],
+    ["K리그2 시즌 개요·감독·플레이오프", "나무위키 · 하나은행 K리그2 2026", NW + encodeURIComponent("하나은행 K리그2 2026")],
+    ["경기장 실좌석 수(2026 최신)", "나무위키 · 각 경기장 문서", NW + encodeURIComponent("서울월드컵경기장")],
+    ["K3리그 순위·승강 규정", "JoinKFA · 부산교통공사 공식 순위표 · 나무위키 K3리그/2026년", NW + encodeURIComponent("K3리그/2026년")],
+    ["K4리그 순위·승강 규정", "JoinKFA · 진천HR FC 공식 순위표 · 나무위키 K4리그/2026년", NW + encodeURIComponent("K4리그/2026년")],
+    ["JoinKFA 대회 기록(K3·K4)", "대한축구협회 JoinKFA", "https://www.joinkfa.com"],
+    ["오베르단 이적료 약 21억원(바이아웃 150만 달러, 전북→파지아노 오카야마, 2026-08-04)", "스포츠조선 · 골닷컴 보도", "https://www.goal.com/kr"],
   ];
   view.innerHTML = pageHead(view, "sources", "기준", "데이터 출처", "공개 기록과 모델 추정의 구분") + `
   <section class="grid g-main">
@@ -1172,8 +1181,11 @@ routes.sources = view => {
         <p>${dot(false)} 채운 점은 위 출처의 공개 기록을 그대로 쓴 값입니다.</p>
         <p>${dot(true)} 빈 점은 모델 추정값입니다. 공개되지 않은 출전시간, 세부 이벤트 지표, 트래킹형 피지컬·오프더볼 지표, 계약 만료, 개인 연봉, 구단 운영비가 여기에 해당합니다.</p>
         <p>공개 자료는 사실 정보(순위·득점·출전 등)만 옮겼고, 출처 사이트의 문장이나 자체 평가 수치(예: 이적시장 평가액)는 가져오지 않았습니다.</p>
-        <p>선수 출전시간·득점·도움과 공격·패스·수비 지표는 K리그 데이터 포털 기록을 기준으로 합니다(2026-12-08 조회). 포털 기록이 있는 선수는 xG·xA를 슈팅 위치와 키패스로 추정하고, FotMob 공개 xG가 있으면 그 값을 씁니다.</p>
-        <p>K리그2는 공개 연봉과 xG·점유율이 없어 승점 시장가, 팀 xG, 점유율을 추정합니다. 포털 선수목록에 없는 선수(시즌 중 이적 등)는 나이를 추정해 빈 점으로 표시합니다.</p>
+        <p>선수 출전시간·득점·도움과 공격·패스·수비·세트피스 지표, 선수 np-xG(PK 제외 기대득점), ADIDAS POINT, 골키퍼 실점·클린시트는 K리그 데이터 포털 기록을 기준으로 합니다(2026-12-11 조회). xA는 공개 기록이 없어 키패스와 도움으로 추정합니다.</p>
+        <p>K1·K2 모두 팀 점유율과 기대득점(np-xG)은 K리그 데이터 포털 공식 기록을 사용한다. 서울E·대구(34경기)와 부산·화성(33경기)은 플레이오프가 포함돼 팀 xG는 90분당 값으로 비교합니다.</p>
+        <p>평균 관중은 정규 라운드 기준 공식 기록(K리그1 228경기 평균 8,490명, K리그2 272경기 평균 4,440명)이고, 좌석 점유율은 평균 관중 ÷ 실좌석입니다. 구단 연봉은 2025 공식 공지액이며, 공지가 없는 K리그2 구단은 비워 두고 리그 총액만 구단 평균 55억원으로 추정합니다.</p>
+        <p>시즌 중 같은 리그 안에서 팀을 옮긴 선수는 (이름, 생년월일)로 같은 사람을 찾아 두 구단 기록을 합친 한 행으로 셉니다. 순위·득점왕·백분위는 합친 기록 기준이고, 이전 구단 행은 그 구단 선수단 기록으로만 남깁니다. 리그를 옮긴 선수는 리그별로 따로 셉니다.</p>
+        <p>볼미스·파울·오프사이드·슈팅 차단당함·골키퍼 실점은 낮을수록 좋은 지표라 백분위를 뒤집어 표시합니다.</p>
       </div></div>
   </section>`;
 };
@@ -1191,24 +1203,27 @@ function hbars(rows, { f = v => fmt.n(v, 1), axis = true } = {}) {
 }
 // 받침에 맞춘 조사: jo("서울", "은는") → "서울은"
 const jo = (w, pair) => { const c = String(w).slice(-1).charCodeAt(0); const bat = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 > 0; return w + (bat ? pair[0] : pair[1]); };
+// 이적 합산 선수는 해당 구단에서 넣은 골만 센다
+const clubG = p => p.split ? (p.split.find(x => x.team === p.team) || { g: 0 }).g : p.g;
 routes.insight = view => {
   const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   // 1. 인건비 효율
   const paid = D.teams.filter(t => t.ptsPer10).sort((a, b) => b.ptsPer10 - a.ptsPer10);
   const eff0 = paid[0], effN = paid[paid.length - 1];
   const k1paid = TEAMS.filter(t => t.ptsPer10).sort((a, b) => b.ptsPer10 - a.ptsPer10);
-  // 2. 팀 결정력 (K리그1, FotMob xG)
+  // 2. 팀 결정력 (K리그1, 포털 np-xG, 38경기)
   const fin = TEAMS.map(t => ({ t, d: t.gf - t.xg })).sort((a, b) => b.d - a.d);
-  // 3. 선수 결정력: 득점 − xG (공개 xG가 없으면 포털 기록 기반 추정)
+  // 3. 선수 결정력: PK 제외 득점 − np-xG (포털 xG가 없으면 슈팅 기록 기반 추정)
   const pxg = p => p.real && p.real.xg != null ? p.real.xg : p.m && p.m.xg90 != null ? p.m.xg90 * p.min / 90 : null;
-  const shooters = ACTIVE.filter(p => p.min >= 900 && pxg(p) != null && (pxg(p) >= 3 || p.g >= 5)).map(p => ({ p, x: pxg(p), d: p.g - pxg(p), est: !(p.real && p.real.xg != null) }))
+  const npg = p => p.real && p.real.npg != null ? p.real.npg : p.g;
+  const shooters = ACTIVE.filter(p => p.min >= 900 && pxg(p) != null && (pxg(p) >= 3 || p.g >= 5)).map(p => ({ p, x: pxg(p), g: npg(p), d: npg(p) - pxg(p), est: !(p.real && p.real.xg != null) }))
     .sort((a, b) => b.d - a.d);
   const overs = shooters.slice(0, 6), unders = shooters.slice(-6).reverse();
   // 4. U23 출전 비중
   const u1 = avg(TEAMS.map(t => t.u23Share)), u2 = avg(K2T.map(t => t.u23Share));
   const u23rows = [...TEAMS, ...K2T].sort((a, b) => b.u23Share - a.u23Share);
   // 5. 외국인 득점 비중 (K리그1)
-  const forShare = TEAMS.map(t => { const ps = ALL.filter(p => p.team === t.id); const g = ps.reduce((s2, p) => s2 + p.g, 0); const fg = ps.filter(p => p.nat !== "KOR").reduce((s2, p) => s2 + p.g, 0); return { t, v: g ? fg / g * 100 : 0, g, fg }; }).sort((a, b) => b.v - a.v);
+  const forShare = TEAMS.map(t => { const ps = ALL.filter(p => p.team === t.id); const g = ps.reduce((s2, p) => s2 + clubG(p), 0); const fg = ps.filter(p => p.nat !== "KOR").reduce((s2, p) => s2 + clubG(p), 0); return { t, v: g ? fg / g * 100 : 0, g, fg }; }).sort((a, b) => b.v - a.v);
   const forAll = forShare.reduce((s2, r) => s2 + r.fg, 0) / forShare.reduce((s2, r) => s2 + r.g, 0) * 100;
   // 6. 나이대별 PV
   const bands = [[17, 21.99, "21세 이하"], [22, 24.99, "22~24세"], [25, 27.99, "25~27세"], [28, 30.99, "28~30세"], [31, 33.99, "31~33세"], [34, 45, "34세 이상"]];
@@ -1221,20 +1236,20 @@ routes.insight = view => {
       lede: `같은 10억원으로 ${jo(effN.short, "은는")} ${fmt.n(effN.ptsPer10, 1)}점. 효율 차이가 ${fmt.n(eff0.ptsPer10 / effN.ptsPer10, 1)}배입니다.`,
       big: [fmt.n(eff0.ptsPer10 / effN.ptsPer10, 1), "배 차이"],
       body: `인건비가 공개되거나 추정 가능한 ${paid.length}개 구단 기준입니다. K리그1에서는 ${k1paid[0].short}(${fmt.n(k1paid[0].ptsPer10, 1)}점)의 효율이 가장 높았고, 연봉 총액 상위인 울산·전북은 10억원당 3점을 넘지 못했습니다. 우승팀 서울은 효율보다 절대 승점으로 앞섰습니다.`,
-      chart: hbars(paid.map(t => ({ l: t.short, v: t.ptsPer10, href: tHref(t), cls: t === eff0 || t.id === "SEO" ? "hi" : "", est: t.paySrc !== "pub" })), { f: v => fmt.n(v, 1) }),
+      chart: hbars(paid.map(t => ({ l: t.short, v: t.ptsPer10, href: tHref(t), cls: t === eff0 || t.id === "SEO" ? "hi" : "", est: t.paySrc !== "official-2025" })), { f: v => fmt.n(v, 1) }),
       note: "단위: 인건비 10억원당 승점. 빈 점은 인건비를 추정한 구단. 김천(군 소속)과 공개 자료가 없는 K리그2 구단은 제외했습니다.", more: ["#/k1/teams/rank", "데이터별 팀 순위"] },
     { id: "finish", kick: "팀 결정력", title: `${jo(fin[0].t.short, "은는")} 기대 득점보다 ${fmt.n(fin[0].d, 1)}골을 더 넣었다`,
       lede: `반대로 ${jo(fin[fin.length - 1].t.short, "은는")} xG보다 ${fmt.n(-fin[fin.length - 1].d, 1)}골 적게 넣었습니다.`,
       big: [fmt.sgn(fin[0].d, 1), "골"],
-      body: `득점에서 xG(슈팅 위치로 본 기대 득점)를 뺀 값입니다. 양수는 찬스를 기대 이상으로 살렸다는 뜻이고, 음수는 만든 찬스에 비해 득점이 적었다는 뜻입니다. 이 차이는 시즌마다 크게 흔들리는 편이라 다음 시즌에는 0 쪽으로 돌아오는 경우가 많습니다.`,
+      body: `득점에서 np-xG(PK를 뺀 기대 득점)를 뺀 값입니다. 득점에는 PK가 들어 있어 PK를 많이 얻은 팀이 조금 유리합니다. 양수는 찬스를 기대 이상으로 살렸다는 뜻이고, 음수는 만든 찬스에 비해 득점이 적었다는 뜻입니다. 이 차이는 시즌마다 크게 흔들리는 편이라 다음 시즌에는 0 쪽으로 돌아오는 경우가 많습니다.`,
       chart: hbars(fin.map(r => ({ l: r.t.short, v: r.d, href: tHref(r.t), cls: r.d >= 0 ? "pos" : "neg" })), { f: v => fmt.sgn(v, 1) }),
-      note: "K리그1 12개 구단, xG는 FotMob 공개값. 하늘색 막대는 xG보다 많이, 분홍 막대는 적게 넣은 팀입니다.", more: ["#/k1/teams", "K리그1 팀 분석"] },
-    { id: "shooter", kick: "선수 결정력", title: `${overs[0].p.ko}, xG ${fmt.n(overs[0].x, 1)}로 ${overs[0].p.g}골`,
+      note: "K리그1 12개 구단 38경기, np-xG는 K리그 데이터 포털 공식 기록. 하늘색 막대는 xG보다 많이, 분홍 막대는 적게 넣은 팀입니다.", more: ["#/k1/teams", "K리그1 팀 분석"] },
+    { id: "shooter", kick: "선수 결정력", title: `${overs[0].p.ko}, np-xG ${fmt.n(overs[0].x, 1)}로 PK 제외 ${overs[0].g}골`,
       lede: `기대보다 가장 많이 넣은 선수와 가장 덜 넣은 선수를 나란히 놓았습니다.`,
       big: [fmt.sgn(overs[0].d, 1), "골"],
       body: `900분 이상 뛰고 xG 3 이상이거나 5골 이상 넣은 K리그1 선수 ${shooters.length}명 중 위·아래 6명입니다. 아래쪽 선수들은 위치 선정은 좋지만 마무리가 따라 주지 않은 경우가 많아, 스카우팅에서는 xG 자체를 더 믿을 만한 지표로 봅니다.`,
       chart: hbars([...overs, ...unders].map(r => ({ l: r.p.ko, v: r.d, href: pHref(r.p), cls: r.d >= 0 ? "pos" : "neg", est: r.est })), { f: v => fmt.sgn(v, 1) }),
-      note: "득점 − xG. FotMob 공개 xG가 있으면 그 값을, 없으면 K리그 데이터 포털 슈팅 기록으로 추정한 xG를 썼습니다(빈 점).", more: ["#/scout/rank", "데이터별 선수 순위"] },
+      note: "PK 제외 득점 − np-xG. K리그 데이터 포털 선수별 기대득점을 쓰고, 포털 xG가 없는 선수만 슈팅 기록으로 추정했습니다(빈 점).", more: ["#/scout/rank", "데이터별 선수 순위"] },
     { id: "u23", kick: "젊은 선수의 시간", title: `K리그2는 23세 이하 선수에게 출전시간의 ${Math.round(u2 * 100)}%를 준다`,
       lede: `K리그1 평균은 ${Math.round(u1 * 100)}%. 2부가 ${fmt.n(u2 / u1, 1)}배 더 많은 시간을 젊은 선수에게 씁니다.`,
       big: [`${Math.round(u2 * 100)}%`, `K리그1 ${Math.round(u1 * 100)}%`],
