@@ -78,6 +78,31 @@ const fmt = {
   sgn: (v, d = 0) => `${v > 0 ? "+" : ""}${fmt.n(v, d)}`,
 };
 const tc = id => (T[id] && T[id].color) || "#858585";
+// 차트용 구단 색: 검정 바탕에서 묻히지 않도록 HSL 명도를 55% 이상으로 올린다(hex가 아니면 그대로)
+const CC_CACHE = {};
+function chartColor(hex) {
+  if (typeof hex !== "string" || !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return hex;
+  if (CC_CACHE[hex]) return CC_CACHE[hex];
+  let h = hex.slice(1); if (h.length === 3) h = [...h].map(c => c + c).join("");
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let hu = 0, sa = 0;
+  if (d) {
+    sa = d / (1 - Math.abs(2 * l - 1));
+    hu = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    hu = (hu * 60 + 360) % 360;
+  }
+  return (CC_CACHE[hex] = `hsl(${Math.round(hu)} ${Math.round(sa * 100)}% ${Math.round(Math.max(l, .55) * 100)}%)`);
+}
+// 두 팀을 겹쳐 그릴 때 색상(hue)이 35° 안쪽으로 비슷하면 비교 팀을 보색으로 바꾼다
+function pairColors(a, b) {
+  const ca = chartColor(a), cb = chartColor(b);
+  const hue = c => { const m = /^hsl\((\d+) (\d+)%/.exec(c); return m ? [+m[1], +m[2]] : null; };
+  const ha = hue(ca), hb = hue(cb);
+  if (!ha || !hb) return [ca, cb];
+  const d = Math.min(Math.abs(ha[0] - hb[0]), 360 - Math.abs(ha[0] - hb[0]));
+  return d < 35 || (ha[1] < 15 && hb[1] < 15) ? [ca, `hsl(${(ha[0] + 180) % 360} 85% 66%)`] : [ca, cb];
+}
 const isEst = (p, key) => (p.est || []).includes(key);
 const dot = est => `<span class="dot ${est ? "est" : "pub"}" title="${est ? "모델 추정" : "공개 기록"}"></span>`;
 const teamTag = id => `<span class="team-tag" style="--tc:${tc(id)}">${esc(T[id] ? T[id].short : id)}</span>`;
@@ -199,13 +224,14 @@ function scatter({ pts, w = 720, hgt = 340, xl, yl, xf = v => v, yf = v => v, fi
     const a = my - b * mx;
     g += `<line x1="${X(x0)}" y1="${Y(a + b * x0)}" x2="${X(x1)}" y2="${Y(a + b * x1)}" class="fit"/>`;
   }
+  pts = pts.map(p => ({ ...p, c: chartColor(p.c) }));
   const links = pts.filter(p => p.link).map(p => {
     const o = pts.find(q => q.id === p.link);
     return o ? `<line x1="${X(p.x)}" y1="${Y(p.y)}" x2="${X(o.x)}" y2="${Y(o.y)}" stroke="${p.c}" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="3 4"/>` : "";
   }).join("");
-  const dots = pts.map(p => `<g class="pt map-pt" data-href="${p.href || ""}">
+  const dots = pts.slice().sort((a, b) => (a.id === sel || a.id === cmp) - (b.id === sel || b.id === cmp) || b.dim - a.dim).map(p => `<g class="pt map-pt" data-href="${p.href || ""}">
       ${p.ring ? `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${(p.r || 6) + 6}" fill="none" stroke="${p.c}" stroke-opacity=".6"/>` : ""}
-      <circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${p.r || 6}" fill="${p.c}" fill-opacity="${p.dim ? .35 : .95}"/>
+      <circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${p.r || 6}" fill="${p.c}" fill-opacity="${p.dim ? .35 : .95}" stroke="rgba(255,255,255,0.38)" stroke-width="1.2"/>
       <text class="lbl" x="${X(p.x) + (p.r || 6) + 5}" y="${Y(p.y) + 4}" fill-opacity="${p.dim ? .5 : 1}">${esc(p.label || "")}</text></g>`).join("");
   return `<svg class="chart" viewBox="0 0 ${w} ${hgt}" width="100%" role="img" aria-label="${esc(yl || "")} 대비 ${esc(xl || "")}">
     ${g}${axes ? `<text x="${w - pad.r}" y="${hgt - 6}" text-anchor="end">${esc(xl)}</text><text x="${pad.l}" y="12">${esc(yl)}</text>` : ""}${links}${dots}</svg>`;
@@ -224,10 +250,13 @@ function radar(axes, series, size = 340) {
     g += `<line class="ax" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`;
     g += `<text x="${lx}" y="${ly + 4}" text-anchor="${Math.abs(lx - cx) < 8 ? "middle" : lx > cx ? "start" : "end"}">${esc(l)}</text>`;
   });
+  const solid = series.filter(s => !s.dash).length;
   series.forEach(s => {
+    const c = chartColor(s.c);
     const pts = s.v.map((v, i) => pt(i, R * Math.max(4, Math.min(100, v)) / 100));
-    g += `<polygon points="${pts.map(p => p.join(",")).join(" ")}" fill="${s.c}" fill-opacity="${series.length > 1 ? .16 : .24}" stroke="${s.c}" stroke-width="2" stroke-linejoin="round"/>`;
-    g += pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${s.c}"/>`).join("");
+    if (s.dash) { g += `<polygon points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${c}" stroke-width="1.4" stroke-dasharray="4 4"/>`; return; }
+    g += `<polygon points="${pts.map(p => p.join(",")).join(" ")}" fill="${c}" fill-opacity="${solid > 1 ? .16 : .24}" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;
+    g += pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${c}"/>`).join("");
   });
   return `<svg class="radar" viewBox="-70 0 ${size + 140} ${size}" width="100%" style="max-width:${size + 120}px;display:block;margin:0 auto" role="img" aria-label="원형 다이어그램">${g}</svg>`;
 }
@@ -413,137 +442,362 @@ function similarTeams(lg, t0) {
     return { t, s: 100 * Math.exp(-0.5 * d) };
   }).sort((a, b) => b.s - a.s);
 }
+// 데이터별 팀 순위: [키, 이름, 값, 소수, 그룹, 낮을수록 위(asc), 부호 있는 지표(signed)]
+const TR_GROUPS = [["res", "성적·득실"], ["att", "공격·점유"], ["def", "수비·압박"], ["fin", "재정·스쿼드"]];
+const gmOpt = (k, g) => { const f = GM_F.find(x => x[0] === k); return [`gm-${k}`, f[1], t => t.gm[k], f[4] || 1, g, false, false, f[3]]; };
 const T_RANK_ALL = [
-  ["pts", "승점", t => t.pts, 0], ["gd", "득실차", t => t.gf - t.ga, 0], ["gf", "득점", t => t.gf, 0], ["ga", "실점(적은 순)", t => -t.ga, 0],
-  ["xg90", "np-xG (90분당)", t => t.xg90, 2], ["xgd", "90분당 득점 − np-xG", t => t.gf / t.p - t.xg90, 2], ["poss", "점유율", t => t.poss, 1],
-  ["att", "평균 관중", t => t.att, 0], ["occ", "좌석 점유율(%)", t => t.occ, 1], ["squadPv", "스쿼드 PV", t => t.squadPv, 0],
-  ["pay", "인건비", t => t.pay, 1], ["ptsPer10", "인건비 10억원당 승점", t => t.ptsPer10, 2], ["avgAge", "평균 나이(낮은 순)", t => -t.avgAge, 1],
-  ["u23Share", "U23 출전 비중", t => t.u23Share * 100, 0], ["shots", "경기당 슈팅", t => t.style.shots, 1], ["cross", "경기당 크로스", t => t.style.cross, 1],
-  ["direct", "롱패스 비중", t => t.style.direct * 100, 1], ["tilt", "공격지역 패스 비중", t => t.style.tilt, 1], ["press", "경기당 볼 탈취", t => t.style.press, 1],
-  ...["gklong", "fwd", "crossdep", "wide", "intens", "height"].map(k => { const f = GM_F.find(x => x[0] === k); return [`gm-${k}`, f[1], t => t.gm[k], f[4] || 1]; }),
+  ["pts", "승점", t => t.pts, 0, "res"], ["gd", "득실차", t => t.gf - t.ga, 0, "res", false, true], ["gf", "득점", t => t.gf, 0, "res"],
+  ["ga", "실점(적은 순)", t => t.ga, 0, "res", true], ["xgd", "90분당 득점 − np-xG", t => t.gf / t.p - t.xg90, 2, "res", false, true],
+  ["xg90", "np-xG (90분당)", t => t.xg90, 2, "att"], ["poss", "점유율", t => t.poss, 1, "att", false, false, "%"],
+  ["shots", "경기당 슈팅", t => t.style.shots, 1, "att"], ["cross", "경기당 크로스", t => t.style.cross, 1, "att"],
+  ["direct", "롱패스 비중", t => t.style.direct * 100, 1, "att", false, false, "%"], ["tilt", "공격지역 패스 비중", t => t.style.tilt, 1, "att", false, false, "%"],
+  gmOpt("gklong", "att"), gmOpt("fwd", "att"), gmOpt("crossdep", "att"), gmOpt("wide", "att"),
+  ["press", "경기당 볼 탈취", t => t.style.press, 1, "def"], gmOpt("intens", "def"), gmOpt("height", "def"), gmOpt("deep", "def"),
+  ["att", "평균 관중", t => t.att, 0, "fin"], ["occ", "좌석 점유율", t => t.occ, 1, "fin", false, false, "%"], ["squadPv", "스쿼드 PV", t => t.squadPv, 0, "fin"],
+  ["pay", "인건비", t => t.pay, 1, "fin"], ["ptsPer10", "인건비 10억원당 승점", t => t.ptsPer10, 2, "fin"],
+  ["avgAge", "평균 나이(낮은 순)", t => t.avgAge, 1, "fin", true], ["u23Share", "U23 출전 비중", t => t.u23Share * 100, 0, "fin", false, false, "%"],
 ];
 const T_RANK = { k1: T_RANK_ALL, k2: T_RANK_ALL };
-const TSTATE = { k1: { rank: "pts", sel: null }, k2: { rank: "pts", sel: null } };
+const newTS = () => ({ rank: "pts", sel: null, cmp: null, mode: "pca", view: "card", type: "all", diff: "gap", lower: "k3", ovl: false, pos: "all", sort: "min", dir: -1 });
+const TSTATE = { k1: newTS(), k2: newTS() };
+
+// 팀 목록 전술 유형: 게임모델 이름(t.model)의 키워드로 묶는다. 한 팀이 여러 유형에 들 수 있다.
+const TYPES = [
+  ["poss", "점유·빌드업", /점유|빌드업|순환|레지스타/], ["wide", "측면·크로스", /측면|크로스/],
+  ["direct", "직선·역습", /역습|직선|롱볼|전환|타깃/], ["block", "블록 수비", /블록|수비/],
+  ["win", "볼 탈취·압박", /볼 탈취|압박/], ["centre", "중앙·박스", /중앙|박스|플레이메이킹|원맨|드리블/],
+];
+const typesOf = t => TYPES.filter(([, , re]) => re.test(t.model || "")).map(x => x[0]);
 
 function viewTeams(view, lg, tab, id) {
   const base = `#/${lg.key}/teams`;
-  view.innerHTML = pageHead(view, lg.key, `${lg.name} · 팀 분석`, tab === "rank" ? "데이터별 팀 순위" : tab === "map" ? "유사 게임모델 지도" : `${lg.name} ${lg.teams.length}개 구단`,
-    tab === "map" ? "빌드업·전진·공격 루트·수비·구조 5개 국면의 게임모델 지표 18개를 두 축으로 압축한 좌표입니다. 가까이 있을수록 비슷한 방식으로 경기합니다." : "") +
-    tabs([["list", "팀 목록", base], ["rank", "데이터별 팀 순위", `${base}/rank`], ["map", "원형 다이어그램 · 유사 게임모델", `${base}/map`]], tab) +
+  const ttl = { rank: "데이터별 팀 순위", map: "유사 게임모델 지도", lower: "K3 · K4리그 순위" }[tab] || `${lg.name} ${lg.teams.length}개 구단`;
+  view.innerHTML = pageHead(view, lg.key, `${lg.name} · 팀 분석`, ttl,
+    tab === "map" ? "빌드업·전진·공격 루트·수비·구조 5개 국면의 게임모델 지표 18개를 두 축으로 압축한 좌표입니다. 가까이 있을수록 비슷한 방식으로 경기합니다." : tab === "lower" ? "세미프로 3·4부 리그 순위입니다. 선수 기록은 공개되지 않아 순위표만 제공합니다." : "") +
+    tabs([["list", "팀 목록", base], ["rank", "데이터별 팀 순위", `${base}/rank`], ["map", "원형 다이어그램 · 유사 게임모델", `${base}/map`],
+      ...(lg.key === "k2" ? [["lower", "K3 · K4", `${base}/lower`]] : [])], tab) +
     `<div id="tv"></div>`;
   const box = $("#tv", view);
   if (tab === "rank") return teamRank(box, lg);
   if (tab === "map") return teamMap(box, lg, id);
+  if (tab === "lower" && lg.key === "k2") return teamLower(box);
+  teamList(box, lg);
+}
+
+function teamLower(box) {
+  const S = TSTATE.k2;
+  box.innerHTML = `<section class="card" style="margin-top:24px"><div class="card-h"><h2>K3 · K4리그</h2>
+    <div class="seg" id="lw" style="margin-left:auto"><button data-v="k3">K3리그</button><button data-v="k4">K4리그</button></div></div>
+    <div class="tbl-wrap" id="lwt"></div></section>`;
+  const draw = () => {
+    $$("#lw button", box).forEach(b => b.classList.toggle("on", b.dataset.v === S.lower));
+    $("#lwt", box).innerHTML = lowerTable(D[S.lower], S.lower);
+  };
+  $$("#lw button", box).forEach(b => b.onclick = () => { S.lower = b.dataset.v; draw(); });
+  draw();
+}
+
+function teamList(box, lg) {
+  const S = TSTATE[lg.key];
+  const types = TYPES.filter(([k]) => lg.teams.some(t => typesOf(t).includes(k)));
+  const etc = lg.teams.filter(t => !typesOf(t).length);
   box.innerHTML = `
-    <section class="tcards" style="margin-top:24px">${lg.teams.map(t => `
+    <div class="tl-bar">
+      <div class="chips" id="tl-type"><button class="chip" data-v="all">전체 <span class="t3">${lg.teams.length}</span></button>
+        ${types.map(([k, l]) => `<button class="chip" data-v="${k}">${l} <span class="t3">${lg.teams.filter(t => typesOf(t).includes(k)).length}</span></button>`).join("")}
+        ${etc.length ? `<button class="chip" data-v="etc">기타 <span class="t3">${etc.length}</span></button>` : ""}</div>
+      <div class="seg" id="tl-view"><button data-v="card">카드 보기</button><button data-v="table">순위표 보기</button><button data-v="both">전체 보기</button></div>
+    </div>
+    <div id="tl-body"></div>`;
+  const draw = () => {
+    $$("#tl-type .chip", box).forEach(c => c.classList.toggle("on", c.dataset.v === S.type));
+    $$("#tl-view button", box).forEach(c => c.classList.toggle("on", c.dataset.v === S.view));
+    const list = lg.teams.filter(t => S.type === "all" || (S.type === "etc" ? !typesOf(t).length : typesOf(t).includes(S.type)));
+    const cards = `<section class="tcards" style="margin-top:20px">${list.map(t => `
       <a class="card tcard" href="${tHref(t)}" style="--tc:${t.color}">
         <div class="tc-top"><span class="crest">${esc(t.short.slice(0, 1))}</span><h3>${esc(t.ko)}</h3><span class="tc-rank">${t.rank}위</span></div>
-        <p class="meta" style="margin-top:10px">${esc(t.model || t.note || `${t.manager || ""} 감독`)}</p>
+        <div class="tc-tags"><span class="form-badge">${esc(t.form)}</span>${typesOf(t).slice(0, 2).map(k => `<span class="type-tag">${TYPES.find(x => x[0] === k)[1]}</span>`).join("")}</div>
+        <p class="meta tc-model">${esc(t.model || t.note || `${t.manager || ""} 감독`)}</p>
         <div class="tc-nums">
           <div><span>승점</span><b>${t.pts}</b></div>
-          <div><span>득실</span><b>${fmt.sgn(t.gf - t.ga)}</b></div>
-          <div><span>${lg.full ? "스쿼드 PV" : "인건비"}</span><b>${lg.full ? fmt.n(t.squadPv, 0) : t.pay ? fmt.n(t.pay, 0) : "–"}</b></div>
-        </div></a>`).join("")}</section>
-    <section class="card" style="margin-top:24px"><div class="card-h"><h2>최종 순위</h2><span class="meta">np-xG·점유율은 K리그 데이터 포털 공식 기록 · ${lg.key === "k1" ? "xG는 90분당" : "xG는 90분당(서울E·대구 34경기, 부산·화성 33경기로 PO 포함)"}</span></div>
-      <div class="tbl-wrap">${leagueTable(lg.teams, lg)}</div></section>
-    ${lg.key === "k2" ? `<section class="card" style="margin-top:24px"><div class="card-h"><h2>참고 · K3 · K4리그</h2><span class="meta">세미프로 3·4부</span></div>
-      <div class="tabs" id="lw"><button class="on" data-v="k3">K3리그</button><button data-v="k4">K4리그</button></div>
-      <div class="tbl-wrap" id="lwt" style="margin-top:12px">${lowerTable(D.k3, "k3")}</div></section>` : ""}`;
-  $$("#lw button", box).forEach(b => b.onclick = () => { $$("#lw button", box).forEach(x => x.classList.toggle("on", x === b)); $("#lwt", box).innerHTML = lowerTable(D[b.dataset.v], b.dataset.v); });
-  linkRows(box);
+          <div><span>점유율</span><b>${fmt.n(t.poss, 1)}<small>%</small></b></div>
+          <div><span>xG/90</span><b>${fmt.n(t.xg90, 2)}</b></div>
+        </div></a>`).join("")}</section>`;
+    const table = `<section class="card" style="margin-top:20px"><div class="card-h"><h2>최종 순위</h2><span class="meta">np-xG·점유율은 K리그 데이터 포털 공식 기록 · ${lg.key === "k1" ? "xG는 90분당" : "xG는 90분당(서울E·대구 34경기, 부산·화성 33경기로 PO 포함)"}</span></div>
+      <div class="tbl-wrap">${leagueTable(list, lg)}</div></section>`;
+    $("#tl-body", box).innerHTML = list.length ? (S.view === "card" ? cards : S.view === "table" ? table : cards + table) : `<p class="empty">해당 유형의 팀이 없습니다.</p>`;
+    linkRows(box);
+  };
+  $$("#tl-type .chip", box).forEach(c => c.onclick = () => { S.type = c.dataset.v; draw(); });
+  $$("#tl-view button", box).forEach(c => c.onclick = () => { S.view = c.dataset.v; draw(); });
+  draw();
 }
 
 function teamRank(box, lg) {
   const S = TSTATE[lg.key];
   const opts = T_RANK[lg.key];
   box.innerHTML = `<section class="card" style="margin-top:24px">
-    <div class="chips" id="tr-m">${opts.map(([k, l], i) => `<button class="chip" data-v="${k}">${esc(l)}</button>`).join("")}</div>
-    <div class="tbl-wrap" id="tr-t" style="margin-top:16px"></div></section>`;
+    <div class="tr-groups">${TR_GROUPS.map(([g, gl]) => `<div class="tr-g"><span class="tr-gl">${gl}</span><div class="chips">${opts.filter(o => o[4] === g).map(([k, l]) => `<button class="chip" data-v="${k}">${esc(l)}</button>`).join("")}</div></div>`).join("")}</div>
+    <div class="tbl-wrap" id="tr-t" style="margin-top:18px"></div></section>`;
   const draw = () => {
-    $$("#tr-m .chip", box).forEach(c => c.classList.toggle("on", c.dataset.v === S.rank));
-    const [k, l, f, d] = opts.find(o => o[0] === S.rank);
-    const list = lg.teams.filter(t => f(t) != null && !isNaN(f(t))).sort((a, b) => f(b) - f(a));
-    const max = Math.max(...list.map(t => Math.abs(f(t))), .001);
-    $("#tr-t", box).innerHTML = `<table class="tbl"><thead><tr><th>#</th><th>팀</th><th>${lg.full ? "게임 모델" : "감독"}</th><th style="width:38%">${esc(l)}</th><th class="r">값</th></tr></thead><tbody>
-      ${list.map((t, i) => `<tr class="link" data-href="${tHref(t)}"><td class="rank-n">${i + 1}</td><td>${teamTag(t.id)}</td><td class="t2">${esc(t.model || t.manager || "")}</td>
-        <td>${bar(Math.abs(f(t)), max, t.color)}</td><td class="r num">${fmt.n(Math.abs(f(t)), d)}</td></tr>`).join("")}</tbody></table>`;
+    $$(".tr-groups .chip", box).forEach(c => c.classList.toggle("on", c.dataset.v === S.rank));
+    const [k, l, f, d, g, asc, signed, u = ""] = opts.find(o => o[0] === S.rank);
+    const list = lg.teams.filter(t => f(t) != null && !isNaN(f(t))).sort((a, b) => asc ? f(a) - f(b) : f(b) - f(a));
+    const vals = list.map(f), avg = vals.reduce((a, b) => a + b, 0) / (vals.length || 1);
+    const mn = signed ? Math.min(0, ...vals) : 0, mx = Math.max(0, ...vals), span = (mx - mn) || 1;
+    const pos = v => (v - mn) / span * 100;
+    const cell = (t) => {
+      const v = f(t);
+      if (signed) {
+        const z = pos(0), x0 = pos(Math.min(0, v)), w = Math.abs(v) / span * 100;
+        return `<div class="rbar"><i class="zero" style="left:${z}%"></i><span class="${v >= 0 ? "pos" : "neg"}" style="left:${x0}%;width:${Math.max(w, .6)}%"></span><i class="avg" style="left:${pos(avg)}%"></i></div>`;
+      }
+      return `<div class="rbar"><span style="left:0;width:${Math.max(pos(v), .6)}%;background:${chartColor(t.color)}"></span><i class="avg" style="left:${pos(avg)}%"></i></div>`;
+    };
+    const val = v => signed ? fmt.sgn(v, d) : fmt.n(v, d) + u;
+    $("#tr-t", box).innerHTML = `<table class="tbl tr-tbl"><thead><tr><th>#</th><th>팀</th><th class="hide-sm">${lg.full ? "게임 모델" : "감독"}</th><th style="width:38%">${esc(l)} <span class="meta">· 점선 리그 평균 ${val(avg)}</span></th><th class="r">값</th></tr></thead><tbody>
+      ${list.map((t, i) => `<tr class="link" data-href="${tHref(t)}"><td class="rank-n">${i + 1}</td><td>${teamTag(t.id)}</td><td class="t2 hide-sm">${esc(t.model || t.manager || "")}</td>
+        <td>${cell(t)}</td><td class="r num ${signed ? (f(t) >= 0 ? "pos-t" : "neg-t") : ""}">${val(f(t))}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td></td><td class="meta">리그 평균</td><td class="hide-sm"></td><td></td><td class="r num meta">${val(avg)}</td></tr></tfoot></table>
+      ${asc ? `<p class="note" style="margin-top:10px">낮을수록 위에 놓이는 지표입니다.</p>` : ""}`;
     linkRows(box);
   };
-  $$("#tr-m .chip", box).forEach(c => c.onclick = () => { S.rank = c.dataset.v; draw(); });
+  $$(".tr-groups .chip", box).forEach(c => c.onclick = () => { S.rank = c.dataset.v; draw(); });
   draw();
 }
 
 // 국면별 게임모델 태그(빌드 단계 build_data.py gm_profile이 리그 안 z점수 ±0.5 기준으로 붙인다)
 function gmProfile(t, u) {
   const row = (x, m) => { const g = x.gmTags.find(y => y.m === m); return `<b style="font-weight:500">${esc(g.v)}</b>${g.s ? `<small class="meta" style="display:block">${esc(g.s)}</small>` : ""}`; };
-  return `<table class="tbl"><tbody>${Object.entries(GM_MOM).map(([m, l]) => `<tr><td class="t2" style="width:84px">${l}</td><td>${row(t, m)}</td>${u ? `<td>${row(u, m)}</td>` : ""}</tr>`).join("")}</tbody></table>`;
+  return `<table class="tbl gm-prof"><tbody>${Object.entries(GM_MOM).map(([m, l]) => `<tr><td class="t2" style="width:84px">${l}</td><td>${row(t, m)}</td>${u ? `<td>${row(u, m)}</td>` : ""}</tr>`).join("")}</tbody></table>`;
 }
+// 지표 하나의 리그 안 백분위(0~100, 값이 클수록 높음)
+function gmPct(lg, t, k) {
+  const v = lg.teams.map(x => x.gm[k]).sort((a, b) => a - b), x = t.gm[k];
+  let lo = 0; while (lo < v.length && v[lo] < x) lo++;
+  let hi = lo; while (hi < v.length && v[hi] === x) hi++;
+  return Math.round(((lo + hi - 1) / 2) / Math.max(v.length - 1, 1) * 100);
+}
+// 두 팀의 차이가 가장 큰 지표(z점수 기준)
+function keyDiff(lg, a, b) {
+  const za = gmSpace(lg).z[a.id], zb = gmSpace(lg).z[b.id];
+  let j = 0; za.forEach((v, i) => { if (Math.abs(v - zb[i]) > Math.abs(za[j] - zb[j])) j = i; });
+  const [k, l, , u, d] = GM_F[j];
+  return { l, a: `${fmt.n(a.gm[k], d)}${u}`, b: `${fmt.n(b.gm[k], d)}${u}` };
+}
+
+// 지도 보기: 종합 PCA + 직관적 2축 프리셋 3개. 프리셋 축은 모두 공식 기록에서 바로 읽는 값이다.
+const MAP_MODES = [
+  ["pca", "종합 게임모델 (PCA)"],
+  ["poss", "점유율 × 공격지역 패스", { x: t => t.poss, y: t => t.gm.tilt, xl: ["점유율 낮음", "점유율 높음"], yl: ["공격지역 패스 적음", "공격지역 패스 많음"],
+    q: ["저점유 · 전방 직행", "고점유 · 전방 장악", "저점유 · 후방 대기", "고점유 · 후방 순환"], fx: v => `${fmt.n(v, 1)}%`, fy: v => `${fmt.n(v, 1)}%`, xn: "점유율", yn: "공격지역 패스 비중" }],
+  ["press", "수비 강도 × 전방 수비 가담", { x: t => t.gm.intens, y: t => t.gm.height, xl: ["수비 강도 낮음", "수비 강도 높음"], yl: ["수비 라인 중심", "전방부터 가담"],
+    q: ["낮은 강도 · 전방 가담", "전방 압박형", "낮은 블록형", "후방 강수비형"], fx: v => `${fmt.n(v, 1)}회`, fy: v => fmt.n(v, 1), xn: "수비 행동(상대 점유 50% 환산)", yn: "전방 수비 가담 지수" }],
+  ["xg", "경기당 xG × 실점", { x: t => t.xg90, y: t => -t.ga / t.p, xl: ["xG 낮음", "xG 높음"], yl: ["실점 많음", "실점 적음"],
+    q: ["수비 우위형", "공수 우위", "공수 열세", "공격 우위형"], fx: v => fmt.n(v, 2), fy: v => fmt.n(-v, 2), xn: "np-xG (90분당)", yn: "경기당 실점" }],
+];
+const GM_SHORT = { pass: "패스", acc: "패스 성공", gklong: "GK 롱킥", back: "후방 패스", long: "롱패스", fwd: "전방 패스", tilt: "공격지역 패스",
+  shotpass: "슈팅 전환", aerial: "공중 경합", crossdep: "크로스", wide: "측면 창출", drib: "드리블", box: "박스 슈팅", intens: "수비 강도",
+  deep: "걷어내기", height: "전방 수비", cbm: "센터백", stm: "스트라이커" };
+
+function gmScatter({ pts, sel, cmp, near, sims, axisL, quad, cx, cy, w = 760, hgt = 480 }) {
+  const pad = { l: 26, r: 26, t: 30, b: 30 };
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  const x0 = Math.min(...xs, cx), x1 = Math.max(...xs, cx), y0 = Math.min(...ys, cy), y1 = Math.max(...ys, cy);
+  const xr = (x1 - x0) || 1, yr = (y1 - y0) || 1;
+  const X = v => pad.l + 18 + (v - x0) / xr * (w - pad.l - pad.r - 96);
+  const Y = v => hgt - pad.b - 14 - (v - y0) / yr * (hgt - pad.t - pad.b - 28);
+  pts.forEach(p => { p.sx = X(p.x); p.sy = Y(p.y); p.col = chartColor(p.c); });
+  const CX = X(cx), CY = Y(cy);
+  let g = `<rect x="${pad.l}" y="${pad.t}" width="${w - pad.l - pad.r}" height="${hgt - pad.t - pad.b}" class="map-frame"/>`;
+  g += `<line class="cross" x1="${pad.l}" x2="${w - pad.r}" y1="${CY}" y2="${CY}"/><line class="cross" y1="${pad.t}" y2="${hgt - pad.b}" x1="${CX}" x2="${CX}"/>`;
+  // 사분면 워터마크: [좌상, 우상, 좌하, 우하]
+  const qp = [[pad.l + 10, pad.t + 20, "start"], [w - pad.r - 10, pad.t + 20, "end"], [pad.l + 10, hgt - pad.b - 10, "start"], [w - pad.r - 10, hgt - pad.b - 10, "end"]];
+  const two = w < 600;   // 좁은 화면은 두 줄로
+  quad.forEach((s, i) => {
+    const parts = two ? s.split(" · ") : [s], up = i >= 2 && parts.length > 1 ? -14 : 0;
+    g += `<text class="quad" x="${qp[i][0]}" y="${qp[i][1] + up}" text-anchor="${qp[i][2]}">${parts.map((t, j) => `<tspan x="${qp[i][0]}" dy="${j ? 14 : 0}">${esc(t)}</tspan>`).join("")}</text>`;
+  });
+  // 축 방향 라벨(테두리 바깥 띠)
+  g += `<text class="axl" transform="translate(${w - pad.r + 16} ${CY}) rotate(90)" text-anchor="middle">${esc(axisL.r)} →</text>`;
+  g += `<text class="axl" transform="translate(${pad.l - 10} ${CY}) rotate(-90)" text-anchor="middle">← ${esc(axisL.l)}</text>`;
+  g += `<text class="axl" x="${CX}" y="${pad.t - 12}" text-anchor="middle">↑ ${esc(axisL.t)}</text>`;
+  g += `<text class="axl" x="${CX}" y="${hgt - pad.b + 22}" text-anchor="middle">↓ ${esc(axisL.b)}</text>`;
+  // 연결선 + 유사도 배지
+  const ps = pts.find(p => p.id === sel);
+  const linkIds = [...new Set([...near, cmp])].filter(id => id !== sel);
+  const badgeBoxes = [];
+  linkIds.forEach(id => {
+    const o = pts.find(p => p.id === id), s = sims.find(r => r.t.id === id);
+    const on = id === cmp;
+    g += `<line x1="${ps.sx}" y1="${ps.sy}" x2="${o.sx}" y2="${o.sy}" stroke="${o.col}" stroke-opacity="${on ? .95 : .5}" stroke-width="${on ? 2.2 : 1.4}" stroke-dasharray="${on ? "6 4" : "3 4"}"/>`;
+    // 배지가 다른 점 위에 놓이면 선을 따라 조금 옮긴다
+    let mx = 0, my = 0;
+    for (const f of [.5, .38, .62, .28, .72]) {
+      mx = ps.sx + (o.sx - ps.sx) * f; my = ps.sy + (o.sy - ps.sy) * f;
+      if (!pts.some(q => Math.abs(q.sx - mx) < q.r + 16 && Math.abs(q.sy - my) < q.r + 11) && !badgeBoxes.some(b => Math.abs(b.x + 15 - mx) < 30 && Math.abs(b.y + 10 - my) < 20)) break;
+    }
+    badgeBoxes.push({ x: mx - 15, y: my - 10, w: 30, h: 20 });
+    g += `<g class="badge${on ? " on" : ""}"><rect x="${mx - 15}" y="${my - 10}" width="30" height="20" rx="10" style="stroke:${o.col}"/><text x="${mx}" y="${my + 4}" text-anchor="middle">${fmt.n(s.s, 0)}</text></g>`;
+  });
+  // 라벨 겹침 회피: 이미 놓인 라벨 상자와 겹치면 위/아래/왼쪽으로 옮긴다
+  const boxes = [...pts.map(p => ({ x: p.sx - p.r - 1, y: p.sy - p.r - 1, w: 2 * p.r + 2, h: 2 * p.r + 2 })), ...badgeBoxes];
+  const hit = (a) => a.x < pad.l + 2 || a.x + a.w > w - pad.r - 2 || a.y < pad.t + 2 || a.y + a.h > hgt - pad.b - 2 || boxes.some(b => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y);
+  const order = pts.slice().sort((a, b) => (b.id === sel) - (a.id === sel) || (b.id === cmp) - (a.id === cmp) || a.sy - b.sy);
+  order.forEach(p => {
+    const tw = [...p.label].length * 12 + 4;
+    const cand = [[p.r + 5, 4, "start"], [p.r + 5, -10, "start"], [p.r + 5, 17, "start"], [-p.r - 5, 4, "end"], [-tw / 2 + 0, -p.r - 6, "mid"], [-tw / 2, p.r + 15, "mid"], [p.r + 5, -22, "start"], [p.r + 5, 29, "start"]];
+    let pick = cand[0];
+    for (const c of cand) {
+      const bx = c[2] === "end" ? p.sx + c[0] - tw : c[2] === "mid" ? p.sx - tw / 2 : p.sx + c[0];
+      const bb = { x: bx, y: p.sy + c[1] - 11, w: tw, h: 14 };
+      if (!hit(bb)) { pick = c; boxes.push(bb); break; }
+    }
+    p.lx = pick[2] === "mid" ? p.sx : p.sx + pick[0]; p.ly = p.sy + pick[1]; p.la = pick[2] === "mid" ? "middle" : pick[2];
+  });
+  const dots = pts.slice().sort((a, b) => (a.id === sel || a.id === cmp) - (b.id === sel || b.id === cmp) || b.dim - a.dim).map(p => `<g class="pt map-pt${p.id === sel ? " sel" : ""}${p.id === cmp ? " cmp" : ""}" data-id="${p.id}" tabindex="0">
+      ${p.id === sel ? `<circle cx="${p.sx}" cy="${p.sy}" r="${p.r + 7}" fill="none" stroke="${p.col}" stroke-width="2"/>` : ""}
+      ${p.id === cmp ? `<circle cx="${p.sx}" cy="${p.sy}" r="${p.r + 6}" fill="none" stroke="${p.col}" stroke-width="1.6" stroke-dasharray="3 3"/>` : ""}
+      <circle cx="${p.sx}" cy="${p.sy}" r="${p.r}" fill="${p.col}" fill-opacity="${p.dim ? .45 : 1}" stroke="rgba(255,255,255,0.38)" stroke-width="1.2"/>
+      <circle cx="${p.sx}" cy="${p.sy}" r="${p.r + 4}" fill="transparent"/>
+      <text class="lbl" x="${p.lx}" y="${p.ly}" text-anchor="${p.la}" fill-opacity="${p.dim ? .6 : 1}">${esc(p.label)}</text></g>`).join("");
+  return `<svg class="chart gm-map" viewBox="0 0 ${w} ${hgt}" width="100%" role="img" aria-label="유사 게임모델 지도">${g}${dots}</svg>`;
+}
+
 function teamMap(box, lg, id) {
   const S = TSTATE[lg.key];
-  if (id && T[id]) S.sel = id;
-  if (!S.sel || !lg.teams.find(t => t.id === S.sel)) S.sel = lg.teams[0].id;
+  if (id && T[id] && lg.teams.includes(T[id])) { if (S.sel !== id) S.cmp = null; S.sel = id; }
+  if (!S.sel || !lg.teams.find(t => t.id === S.sel)) { S.sel = lg.teams[0].id; S.cmp = null; }
   const t0 = T[S.sel];
-  const fs = GM_F, sp = gmSpace(lg);
-  const pc = pca2(lg.teams.map(t => sp.x[t.id]), false);
   const sims = similarTeams(lg, t0);
-  const near = sims.slice(0, 3).map(s => s.t.id);
-  const top = sims[0].t;
-  const loads = pc.comps.map(u => fs.map((f, j) => [f[1], u[j]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 2));
-  const axisName = (ld) => ld.map(([l, v]) => `${l}${v > 0 ? "↑" : "↓"}`).join(" · ");
-  const pts = lg.teams.map((t, i) => ({ id: t.id, x: pc.xy[i][0], y: pc.xy[i][1], c: t.color, label: t.short, r: t.id === t0.id ? 9 : 7,
-    ring: t.id === t0.id, dim: t.id !== t0.id && !near.includes(t.id), href: `#/${lg.key}/teams/map/${t.id}` }));
-  pts.forEach(p => { if (near.includes(p.id)) p.link = t0.id; });
+  if (!S.cmp || S.cmp === S.sel || !lg.teams.find(t => t.id === S.cmp)) S.cmp = sims[0].t.id;
   const axes = RADAR[lg.key];
   box.innerHTML = `
-  <section class="grid g-main" style="margin-top:24px">
-    <div class="card">
-      <div class="card-h"><h2>게임모델 좌표</h2><label class="field" style="margin-left:auto;flex-direction:row;align-items:center;gap:8px"><span>기준 팀</span>
-        <select id="tm-s">${lg.teams.map(t => `<option value="${t.id}" ${t.id === t0.id ? "selected" : ""}>${esc(t.ko)}</option>`).join("")}</select></label></div>
-      ${scatter({ pts, w: 760, hgt: 460, axes: false })}
-      <p class="note" style="margin-top:8px">가로축 ${esc(axisName(loads[0]))} (설명력 ${Math.round(pc.ev[0] * 100)}%), 세로축 ${esc(axisName(loads[1]))} (설명력 ${Math.round(pc.ev[1] * 100)}%). 두 축이 게임모델 지표 18개 차이의 ${Math.round((pc.ev[0] + pc.ev[1]) * 100)}%를 설명합니다. 점선은 ${esc(t0.short)}와 가장 닮은 세 팀이며, 유사도는 지도 두 축이 아니라 18개 지표 전체로 계산합니다. 점을 누르면 기준 팀이 바뀝니다.</p>
+  <section class="grid g-map" style="margin-top:24px">
+    <div class="card map-card">
+      <div class="card-h map-h"><h2>게임모델 좌표</h2>
+        <div class="map-ctl"><label class="field inline"><span>기준 팀</span>
+          <select id="tm-s">${lg.teams.map(t => `<option value="${t.id}" ${t.id === t0.id ? "selected" : ""}>${esc(t.ko)}</option>`).join("")}</select></label>
+          <a class="btn sm" href="${tHref(t0)}">${esc(t0.short)} 상세 →</a></div></div>
+      <div class="seg seg-wrap" id="tm-mode">${MAP_MODES.map(([k, l]) => `<button data-v="${k}">${esc(l)}</button>`).join("")}</div>
+      <div class="map-stage"><div id="tm-plot"></div><div class="map-tip" id="tm-tip" hidden></div></div>
+      <p class="note" id="tm-note" style="margin-top:8px"></p>
     </div>
     <div class="card">
-      <div class="card-h"><h2>${esc(t0.short)}와 닮은 팀</h2><span class="meta">유사도 0~100</span></div>
-      ${sims.slice(0, 6).map((r, i) => `<a class="sim-item" href="#/${lg.key}/teams/map/${r.t.id}" style="grid-template-columns:28px minmax(0,1fr) 90px 48px">
-        <span class="rank-n">${i + 1}</span><div class="pname"><b>${teamTag(r.t.id)}</b><small>${esc(r.t.model || `${r.t.rank}위 · 승점 ${r.t.pts}`)}</small></div>${bar(r.s, 100, r.t.color)}<span class="sim-score" style="color:${r.t.color}">${fmt.n(r.s, 0)}</span></a>`).join("")}
+      <div class="card-h"><h2>${esc(t0.short)} 게임모델</h2><span class="meta">${esc(t0.model || "")}</span></div>
+      ${gmProfile(t0)}
+      <div class="card-h" style="margin-top:20px"><h2>닮은 팀</h2><span class="meta">행을 누르면 비교 팀이 바뀝니다</span></div>
+      <div id="tm-sims"></div>
     </div>
   </section>
   <section class="grid g-2" style="margin-top:16px">
     <div class="card">
       <div class="card-h"><h2>원형 다이어그램</h2><span class="meta">게임모델 축 · 리그 안 백분위</span></div>
-      ${radar(axes.map(a => a[1]), [{ c: t0.color, v: axes.map(a => teamPctl(lg, t0, a[0])) }, { c: top.color, v: axes.map(a => teamPctl(lg, top, a[0])) }])}
-      ${legend([[t0.color, t0.short], [top.color, `${top.short} (가장 닮은 팀)`]])}
+      <div id="tm-radar"></div>
     </div>
     <div class="card">
-      <div class="card-h"><h2>게임모델 비교</h2><span class="meta">${esc(t0.short)} · ${esc(top.short)}</span></div>
-      ${gmProfile(t0, top)}
-      <table class="tbl" style="margin-top:14px"><thead><tr><th>국면 · 지표</th><th class="r">${esc(t0.short)}</th><th class="r">${esc(top.short)}</th></tr></thead><tbody>
-      ${GM_F.map(([k, l, m, u, d], i) => `${i === 0 || GM_F[i - 1][2] !== m ? `<tr><td colspan="3" class="meta" style="padding-top:12px">${GM_MOM[m]}</td></tr>` : ""}<tr><td>${esc(l)}</td><td class="r num">${fmt.n(t0.gm[k], d)}${u}</td><td class="r num">${fmt.n(top.gm[k], d)}${u}</td></tr>`).join("")}
-      </tbody></table>
+      <div class="card-h"><h2>핵심 차이 지표</h2><div class="seg" id="tm-diff" style="margin-left:auto"><button data-v="gap">차이 큰 순</button><button data-v="mom">국면별</button></div></div>
+      <div id="tm-cmp"></div>
     </div>
   </section>`;
+
+  const drawPlot = () => {
+    $$("#tm-mode button", box).forEach(b => b.classList.toggle("on", b.dataset.v === S.mode));
+    const near = sims.slice(0, 3).map(s => s.t.id);
+    const mode = MAP_MODES.find(m => m[0] === S.mode);
+    let xy, axisL, quad, cx = 0, cy = 0, note;
+    if (S.mode === "pca") {
+      const sp = gmSpace(lg), pc = pca2(lg.teams.map(t => sp.x[t.id]), false);
+      xy = pc.xy;
+      const ld = pc.comps.map(u => GM_F.map((f, j) => [f[0], u[j]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 2));
+      const side = (l, s) => l.map(([k, v]) => `${GM_SHORT[k]}${v * s > 0 ? "↑" : "↓"}`).join(" ");
+      axisL = { r: side(ld[0], 1), l: side(ld[0], -1), t: side(ld[1], 1), b: side(ld[1], -1) };
+      const one = (c, s) => { const [k, v] = ld[c][0]; return `${GM_SHORT[k]} ${v * s > 0 ? "많음" : "적음"}`; };
+      quad = [`${one(0, -1)} · ${one(1, 1)}`, `${one(0, 1)} · ${one(1, 1)}`, `${one(0, -1)} · ${one(1, -1)}`, `${one(0, 1)} · ${one(1, -1)}`];
+      note = `가로축 설명력 ${Math.round(pc.ev[0] * 100)}%, 세로축 ${Math.round(pc.ev[1] * 100)}%. 두 축이 게임모델 지표 18개 차이의 ${Math.round((pc.ev[0] + pc.ev[1]) * 100)}%를 설명합니다. 가운데 십자선은 리그 평균입니다. 유사도 배지는 지도 두 축이 아니라 18개 지표 전체로 계산합니다.`;
+    } else {
+      const m = mode[2];
+      xy = lg.teams.map(t => [m.x(t), m.y(t)]);
+      cx = xy.reduce((s, p) => s + p[0], 0) / xy.length; cy = xy.reduce((s, p) => s + p[1], 0) / xy.length;
+      axisL = { r: m.xl[1], l: m.xl[0], t: m.yl[1], b: m.yl[0] };
+      quad = m.q;
+      note = `가로축 ${m.xn}, 세로축 ${m.yn}. 십자선은 리그 평균(${m.fx(cx)}, ${m.fy(cy)})입니다.${S.mode === "press" ? " 이벤트 위치 데이터가 없어 PPDA·수비 라인 높이 대신 공식 기록으로 계산한 수비 강도와 전방 수비 가담 지수를 씁니다." : ""} 유사도 배지는 18개 게임모델 지표 전체로 계산합니다.`;
+    }
+    const pts = lg.teams.map((t, i) => ({ id: t.id, x: xy[i][0], y: xy[i][1], c: t.color, label: t.short, r: t.id === t0.id ? 9 : t.id === S.cmp ? 8 : 7,
+      dim: t.id !== t0.id && t.id !== S.cmp && !near.includes(t.id) }));
+    const narrow = box.clientWidth < 640;
+    $("#tm-plot", box).innerHTML = gmScatter({ pts, sel: t0.id, cmp: S.cmp, near, sims, axisL, quad, cx, cy, w: narrow ? 400 : 760, hgt: narrow ? 460 : 480 });
+    $("#tm-note", box).textContent = note;
+    const tip = $("#tm-tip", box), stage = $(".map-stage", box);
+    $$(".map-pt", box).forEach(g => {
+      const t = T[g.dataset.id];
+      const show = () => {
+        const s = sims.find(r => r.t.id === t.id), kd = t.id === t0.id ? null : keyDiff(lg, t0, t);
+        tip.innerHTML = `<b style="color:${chartColor(t.color)}">${esc(t.ko)}</b><span class="meta">${t.rank}위 · ${esc(t.form)}</span>
+          <p>${esc(t.model || "")}</p>${s ? `<div class="tip-row"><span>${esc(t0.short)}와 유사도</span><b>${fmt.n(s.s, 0)}</b></div>` : `<div class="tip-row"><span>기준 팀</span></div>`}
+          ${kd ? `<div class="tip-row"><span>가장 큰 차이 · ${esc(kd.l)}</span><b>${esc(kd.a)} vs ${esc(kd.b)}</b></div>` : ""}
+          ${t.id !== t0.id ? `<small class="meta">눌러서 비교 팀으로</small>` : ""}`;
+        tip.hidden = false;
+        const r = g.querySelector("circle:not([fill=transparent])").getBoundingClientRect(), sb = stage.getBoundingClientRect();
+        let x = r.left - sb.left + r.width / 2 + 14, y = r.top - sb.top - 8;
+        if (x + 240 > sb.width) x = r.left - sb.left - 254;
+        tip.style.left = `${Math.max(4, x)}px`; tip.style.top = `${Math.max(4, Math.min(y, sb.height - tip.offsetHeight - 4))}px`;
+      };
+      g.addEventListener("mouseenter", show); g.addEventListener("focus", show);
+      g.addEventListener("mouseleave", () => tip.hidden = true); g.addEventListener("blur", () => tip.hidden = true);
+      g.addEventListener("click", () => { if (t.id !== t0.id) { S.cmp = t.id; drawAll(); } });
+      g.addEventListener("keydown", e => { if (e.key === "Enter" && t.id !== t0.id) { S.cmp = t.id; drawAll(); } });
+    });
+  };
+  const drawSide = () => {
+    $("#tm-sims", box).innerHTML = sims.slice(0, 6).map((r, i) => `<div class="sim-item sim-row${r.t.id === S.cmp ? " on" : ""}" data-id="${r.t.id}" role="button" tabindex="0">
+        <span class="rank-n">${i + 1}</span><div class="pname"><b>${teamTag(r.t.id)}</b><small>${esc(r.t.model || `${r.t.rank}위 · 승점 ${r.t.pts}`)}</small></div>${bar(r.s, 100, chartColor(r.t.color))}<span class="sim-score" style="color:${chartColor(r.t.color)}">${fmt.n(r.s, 0)}</span>
+        <a class="btn xs" href="#/${lg.key}/teams/map/${r.t.id}" title="${esc(r.t.short)}를 기준 팀으로">기준으로</a></div>`).join("");
+    $$("#tm-sims .sim-row", box).forEach(el => {
+      el.onclick = e => { if (e.target.closest("a")) return; S.cmp = el.dataset.id; drawAll(); };
+      el.onkeydown = e => { if (e.key === "Enter" && !e.target.closest("a")) { S.cmp = el.dataset.id; drawAll(); } };
+    });
+  };
+  const drawCmp = () => {
+    const u = T[S.cmp], s = sims.find(r => r.t.id === u.id);
+    const [ca, cb] = pairColors(t0.color, u.color);
+    $("#tm-radar", box).innerHTML = radar(axes.map(a => a[1]), [{ c: ca, v: axes.map(a => teamPctl(lg, t0, a[0])) }, { c: cb, v: axes.map(a => teamPctl(lg, u, a[0])) }]) +
+      legend([[ca, `${t0.short} (기준)`], [cb, `${u.short} (비교 · 유사도 ${fmt.n(s.s, 0)})`]]);
+    $$("#tm-diff button", box).forEach(b => b.classList.toggle("on", b.dataset.v === S.diff));
+    const rows = GM_F.map(([k, l, m, un, d]) => { const pa = gmPct(lg, t0, k), pb = gmPct(lg, u, k); return { k, l, m, a: `${fmt.n(t0.gm[k], d)}${un}`, b: `${fmt.n(u.gm[k], d)}${un}`, diff: pa - pb }; });
+    const row = r => `<div class="dv-row"><span class="dv-l">${esc(r.l)}</span><span class="dv-v">${esc(r.a)}</span>
+      <div class="dv-bar"><i class="z"></i>${r.diff > 0 ? `<span style="right:50%;width:${r.diff / 2}%;background:${ca}"></span>` : r.diff < 0 ? `<span style="left:50%;width:${-r.diff / 2}%;background:${cb}"></span>` : ""}</div>
+      <span class="dv-v r">${esc(r.b)}</span></div>`;
+    const list = S.diff === "gap" ? rows.slice().sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).slice(0, 10)
+      : rows;
+    $("#tm-cmp", box).innerHTML = `<div class="dv-head"><span></span><b style="color:${ca}">${esc(t0.short)}</b><span class="meta">← 백분위 차이 →</span><b class="r" style="color:${cb}">${esc(u.short)}</b></div>` +
+      (S.diff === "gap" ? list.map(row).join("") : Object.entries(GM_MOM).map(([m, ml]) => `<div class="dv-grp">${ml}</div>` + list.filter(r => r.m === m).map(row).join("")).join("")) +
+      `<p class="note" style="margin-top:10px">막대는 두 팀의 리그 안 백분위 차이입니다. 왼쪽으로 길면 ${esc(t0.short)}, 오른쪽으로 길면 ${esc(u.short)}의 값이 더 큽니다.${S.diff === "gap" ? " 차이가 큰 10개 지표만 보여 줍니다." : ""}</p>`;
+  };
+  const drawAll = () => { drawPlot(); drawSide(); drawCmp(); };
   $("#tm-s", box).onchange = e => go(`#/${lg.key}/teams/map/${e.target.value}`);
-  hookChart(box);
+  $$("#tm-mode button", box).forEach(b => b.onclick = () => { S.mode = b.dataset.v; drawPlot(); });
+  $$("#tm-diff button", box).forEach(b => b.onclick = () => { S.diff = b.dataset.v; drawCmp(); });
+  drawAll();
 }
 
 function viewTeam(view, lg, id) {
   const t = T[id];
   if (!t) { view.innerHTML = `<div class="empty">팀을 찾을 수 없습니다.</div>`; return; }
+  const S = TSTATE[lg.key];
   const axes = RADAR[lg.key];
   const sims = similarTeams(lg, t).slice(0, 4);
+  const top = sims[0].t;
   const head = pageHead(view, lg.key, `${lg.name} · 팀 분석`, t.ko, `${t.rank}위 · ${esc(t.manager || "")} 감독${t.form ? ` · ${t.form}` : ""}${t.note ? ` · ${esc(t.note)}` : ""}`,
     `<a class="btn" href="#/${lg.key}/teams/map/${t.id}"><i data-i="map"></i>유사 게임모델</a>`);
   const radarCard = `<div class="card">
-      <div class="card-h"><h2>원형 다이어그램</h2><span class="meta">${lg.name} ${lg.teams.length}팀 중 백분위</span></div>
-      ${radar(axes.map(a => a[1]), [{ c: t.color, v: axes.map(a => teamPctl(lg, t, a[0])) }])}
+      <div class="card-h"><h2>원형 다이어그램</h2><label class="switch" title="닮은 팀 1위 겹쳐 보기"><input type="checkbox" id="tt-ovl" ${S.ovl ? "checked" : ""}><span class="sw-track"></span><span class="sw-l">닮은 팀 1위 겹쳐 보기</span></label></div>
+      <div id="tt-radar"></div>
     </div>`;
   const simCard = `<div class="card"><div class="card-h"><h2>닮은 팀</h2><a class="more" href="#/${lg.key}/teams/map/${t.id}">좌표에서 보기</a></div>
-      ${sims.map((r, i) => `<a class="sim-item" href="${tHref(r.t)}" style="grid-template-columns:28px minmax(0,1fr) 48px"><span class="rank-n">${i + 1}</span><div class="pname"><b>${teamTag(r.t.id)}</b><small>${esc(r.t.model || `${r.t.rank}위 · 승점 ${r.t.pts}`)}</small></div><span class="sim-score" style="color:${r.t.color}">${fmt.n(r.s, 0)}</span></a>`).join("")}</div>`;
+      ${sims.map((r, i) => `<a class="sim-item" href="${tHref(r.t)}" style="grid-template-columns:28px minmax(0,1fr) 48px"><span class="rank-n">${i + 1}</span><div class="pname"><b>${teamTag(r.t.id)}</b><small>${esc(r.t.model || `${r.t.rank}위 · 승점 ${r.t.pts}`)}</small></div><span class="sim-score" style="color:${chartColor(r.t.color)}">${fmt.n(r.s, 0)}</span></a>`).join("")}</div>`;
 
-
-  const roster = ALL.filter(p => p.team === id).sort((a, b) => b.min - a.min);
-  const st = t.style;
-  const k2 = lg.key === "k2";
+  const roster = ALL.filter(p => p.team === id);
   const sv = (x, key) => key === "poss" ? x.poss : key === "xg90" ? x.xg90 : x.gm[key];
   // [라벨, 키, 단위, 낮을수록 좋음, 추정 여부, 소수 자릿수, 표시 배율, 국면]
   const styleRows = [
@@ -555,6 +809,7 @@ function viewTeam(view, lg, id) {
     const rank = vals.slice().sort((a, b) => inv ? a - b : b - a).indexOf(v) + 1;
     return { l, u, est, d, m, v: v * mul, frac: hi > lo ? (inv ? hi - v : v - lo) / (hi - lo) : .5, rank };
   });
+  const occ = t.occ != null ? t.occ : t.att && t.cap ? t.att / t.cap * 100 : null;
   view.innerHTML = head + `
   <section class="grid g-stats">
     ${stat({ label: `순위 · 승점 ${dot(false)}`, fig: `${t.rank}위`, sub: `${t.w}승 ${t.d}무 ${t.l}패 · 경기당 ${fmt.n(t.ppg, 2)}점`, tag: `${t.pts}점` })}
@@ -578,7 +833,7 @@ function viewTeam(view, lg, id) {
   </section>
 
   <section class="grid g-main">
-    <div class="card"><div class="card-h"><h2>베스트 일레븐</h2><span class="meta">출전시간 기준 · ${t.form}</span></div>${pitchXI(t)}</div>
+    <div class="card"><div class="card-h"><h2>베스트 일레븐</h2><span class="meta">출전시간 기준 · ${t.form} · 선수에 마우스를 올리면 시즌 요약</span></div>${pitchXI(t)}</div>
     <div style="display:flex;flex-direction:column;gap:16px">
       <div class="card"><div class="card-h"><h2>핵심 선수</h2><span class="meta">평점 × 출전시간</span></div>
         ${t.key.map(pid => { const p = P[pid]; return `<a class="sim-item" href="${pHref(p)}" style="grid-template-columns:minmax(0,1fr) 80px">${pname(p, `${p.roleKo} · ${p.g}골 ${p.a}도움 · 평점 ${fmt.n(p.q, 2)}`)}<span class="num" style="text-align:right">${fmt.won(p.pv)}</span></a>`; }).join("")}</div>
@@ -593,27 +848,59 @@ function viewTeam(view, lg, id) {
       <dl class="kv">
         <dt>연고</dt><dd>${esc(t.city)}</dd><dt>경기장</dt><dd>${esc(t.stadium)} · 실좌석 ${fmt.n(t.cap)}석</dd>
         <dt>창단</dt><dd>${t.founded}</dd><dt>운영 형태</dt><dd>${esc(t.owner)}</dd>
-        <dt>평균 관중</dt><dd>${t.att ? `${fmt.n(t.att)}명 · 좌석 점유율 ${fmt.n(t.occ, 1)}%` : "공개 자료 미확보"}</dd>
+        <dt>평균 관중</dt><dd>${t.att ? `${fmt.n(t.att)}명${occ != null ? `<div class="occ"><div class="occ-bar"><span style="width:${Math.min(100, occ)}%;background:${chartColor(t.color)}"></span></div><span class="num">좌석 점유율 ${fmt.n(occ, 1)}%</span></div>` : ""}` : "공개 자료 미확보"}</dd>
         <dt>평균 나이</dt><dd>${t.avgAge}세 (출전시간 가중)</dd><dt>외국인</dt><dd>${t.foreign}명</dd>
         <dt>U23 출전 비중</dt><dd>${Math.round(t.u23Share * 100)}%</dd><dt>스쿼드 PV</dt><dd>${fmt.won(t.squadPv)}</dd>
       </dl></div>
   </section>
 
-  <section class="card"><div class="card-h"><h2>선수단</h2><span class="meta">${roster.length}명 · 출전시간 순</span></div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>선수</th><th>포지션</th><th class="r">나이</th><th class="r">출전</th><th class="r">출전시간</th><th class="r">득점</th><th class="r">도움</th><th class="r">평점</th><th class="r">계약</th><th class="r">PV</th></tr></thead><tbody>
-    ${roster.map(p => `<tr class="link" data-href="${pHref(p)}"><td>${pname(p, p.left ? `시즌 중 이적 · ${p.left}` : psub(p))}</td><td>${esc(p.roleKo)}</td>
+  <section class="card"><div class="card-h"><h2>선수단</h2><span class="meta" id="tt-cnt"></span></div>
+    <div class="chips" id="tt-pos" style="margin-bottom:12px">${[["all", "전체"], ["GK", "GK"], ["DF", "DF"], ["MF", "MF"], ["FW", "FW"]].map(([k, l]) => `<button class="chip" data-v="${k}">${l} <span class="t3">${k === "all" ? roster.length : roster.filter(p => p.group === k).length}</span></button>`).join("")}</div>
+    <div class="tbl-wrap"><table class="tbl roster"><thead><tr><th>선수</th><th>포지션</th>${[["age", "나이"], ["apps", "출전", 0], ["min", "출전시간"], ["g", "득점"], ["a", "도움"], ["q", "평점"], ["contract", "계약", 0], ["pv", "PV"]].map(([k, l, s]) => s === 0 ? `<th class="r">${l}</th>` : `<th class="r sortable" data-k="${k}" tabindex="0">${l}<i class="sort-i"></i></th>`).join("")}</tr></thead><tbody id="tt-body"></tbody></table></div></section>`;
+
+  const drawRadar = () => {
+    const ser = [{ c: "rgba(255,255,255,.55)", v: axes.map(() => 50), dash: true }, { c: t.color, v: axes.map(a => teamPctl(lg, t, a[0])) }];
+    const [ca, cb] = pairColors(t.color, top.color);
+    ser[1].c = ca;
+    if (S.ovl) ser.push({ c: cb, v: axes.map(a => teamPctl(lg, top, a[0])) });
+    $("#tt-radar", view).innerHTML = radar(axes.map(a => a[1]), ser) +
+      legend([[ca, t.short], ["rgba(255,255,255,.55)", "리그 평균(50%)"], ...(S.ovl ? [[cb, `${top.short} (닮은 팀 1위 · ${fmt.n(sims[0].s, 0)})`]] : [])]) +
+      `<p class="note" style="margin-top:8px">${lg.name} ${lg.teams.length}팀 중 백분위입니다.</p>`;
+  };
+  $("#tt-ovl", view).onchange = e => { S.ovl = e.target.checked; drawRadar(); };
+  drawRadar();
+  const drawRoster = () => {
+    $$("#tt-pos .chip", view).forEach(c => c.classList.toggle("on", c.dataset.v === S.pos));
+    $$(".roster th.sortable", view).forEach(th => { th.classList.toggle("on", th.dataset.k === S.sort); th.dataset.dir = th.dataset.k === S.sort ? (S.dir > 0 ? "asc" : "desc") : ""; th.setAttribute("aria-sort", th.dataset.k === S.sort ? (S.dir > 0 ? "ascending" : "descending") : "none"); });
+    const list = roster.filter(p => S.pos === "all" || p.group === S.pos).sort((a, b) => ((a[S.sort] ?? -1e9) - (b[S.sort] ?? -1e9)) * S.dir || b.min - a.min);
+    $("#tt-cnt", view).textContent = `${list.length}명 · ${{ age: "나이", min: "출전시간", g: "득점", a: "도움", q: "평점", pv: "PV" }[S.sort]} ${S.dir > 0 ? "오름차순" : "내림차순"}`;
+    $("#tt-body", view).innerHTML = list.map(p => `<tr class="link" data-href="${pHref(p)}"><td>${pname(p, p.left ? `시즌 중 이적 · ${p.left}` : psub(p))}</td><td>${esc(p.roleKo)}</td>
       <td class="r num">${fmt.n(p.age, 1)}</td><td class="r num">${p.apps ?? `${p.st}+${p.sb}`} ${dot(isEst(p, "apps"))}</td><td class="r num">${fmt.n(p.min)} ${dot(isEst(p, "min"))}</td>
-      <td class="r num">${p.g}</td><td class="r num">${p.a}</td><td class="r num">${fmt.n(p.q, 2)}</td><td class="r num">${p.contract}</td><td class="r num">${fmt.won(p.pv)}</td></tr>`).join("")}
-    </tbody></table></div></section>`;
-  linkRows(view);
+      <td class="r num">${p.g}</td><td class="r num">${p.a}</td><td class="r num">${fmt.n(p.q, 2)}</td><td class="r num">${p.contract}</td><td class="r num">${fmt.won(p.pv)}</td></tr>`).join("") || `<tr><td colspan="10" class="empty">해당 포지션 선수가 없습니다.</td></tr>`;
+    linkRows($("#tt-body", view));
+  };
+  $$("#tt-pos .chip", view).forEach(c => c.onclick = () => { S.pos = c.dataset.v; drawRoster(); });
+  $$(".roster th.sortable", view).forEach(th => {
+    const act = () => { if (S.sort === th.dataset.k) S.dir = -S.dir; else { S.sort = th.dataset.k; S.dir = th.dataset.k === "age" ? 1 : -1; } drawRoster(); };
+    th.onclick = act; th.onkeydown = e => { if (e.key === "Enter") act(); };
+  });
+  drawRoster();
 }
+// 포메이션별 좌표(GK부터 build_data SLOTS 순서). 없는 포메이션은 4-4-2로, 남는 자리는 중앙으로 떨어뜨린다.
+const PITCH_LAY = {
+  "4-4-2": [[50, 92], [12, 70], [37, 77], [63, 77], [88, 70], [12, 43], [37, 51], [63, 51], [88, 43], [34, 17], [66, 17]],
+  "4-2-3-1": [[50, 92], [12, 70], [37, 77], [63, 77], [88, 70], [34, 55], [66, 55], [14, 32], [50, 35], [86, 32], [50, 12]],
+  "4-3-3": [[50, 92], [12, 70], [37, 77], [63, 77], [88, 70], [50, 57], [27, 43], [73, 43], [16, 20], [50, 12], [84, 20]],
+  "3-4-3": [[50, 92], [26, 76], [50, 78], [74, 76], [10, 52], [37, 54], [63, 54], [90, 52], [18, 24], [50, 14], [82, 24]],
+  "3-5-2": [[50, 92], [26, 76], [50, 78], [74, 76], [10, 50], [32, 52], [50, 58], [68, 52], [90, 50], [36, 18], [64, 18]],
+  "4-1-4-1": [[50, 92], [12, 70], [37, 77], [63, 77], [88, 70], [50, 60], [12, 40], [37, 44], [63, 44], [88, 40], [50, 14]],
+  "3-4-2-1": [[50, 92], [26, 76], [50, 78], [74, 76], [10, 52], [37, 56], [63, 56], [90, 52], [34, 32], [66, 32], [50, 13]],
+  "4-4-1-1": [[50, 92], [12, 70], [37, 77], [63, 77], [88, 70], [12, 46], [37, 54], [63, 54], [88, 46], [50, 32], [50, 13]],
+  "5-3-2": [[50, 92], [8, 64], [28, 76], [50, 79], [72, 76], [92, 64], [27, 48], [50, 54], [73, 48], [36, 18], [64, 18]],
+};
 function pitchXI(t) {
-  const lay = {
-    "4-4-2": [[50, 92], [12, 70], [37, 77], [63, 77], [88, 70], [12, 43], [37, 51], [63, 51], [88, 43], [34, 17], [66, 17]],
-    "4-2-3-1": [[50, 92], [12, 70], [37, 77], [63, 77], [88, 70], [34, 55], [66, 55], [14, 32], [50, 35], [86, 32], [50, 12]],
-    "4-3-3": [[50, 92], [12, 70], [37, 77], [63, 77], [88, 70], [50, 57], [27, 43], [73, 43], [16, 20], [50, 12], [84, 20]],
-    "3-4-3": [[50, 92], [26, 76], [50, 78], [74, 76], [10, 52], [37, 54], [63, 54], [90, 52], [18, 24], [50, 14], [82, 24]],
-  }[t.form];
+  const lay = PITCH_LAY[t.form] || PITCH_LAY["4-4-2"];
+  const xg = p => p.real && p.real.xg != null ? p.real.xg : p.m && p.m.xg90 != null ? p.m.xg90 * p.min / 90 : null;
   return `<div class="pitch-wrap">
     <svg viewBox="0 0 68 80" preserveAspectRatio="none" aria-hidden="true">
       <rect x=".5" y=".5" width="67" height="79" rx="2" fill="#07130c" stroke="rgba(26,255,156,.55)"/>
@@ -622,9 +909,13 @@ function pitchXI(t) {
       <rect x="16" y=".5" width="36" height="12" fill="none" stroke="rgba(26,255,156,.35)"/>
       <rect x="16" y="67.5" width="36" height="12" fill="none" stroke="rgba(26,255,156,.35)"/>
     </svg>
-    ${t.xi.map((x, i) => { const p = P[x.pid]; const [lx, ly] = lay[i]; return `
-      <a class="pl" href="${pHref(p)}" style="left:${lx}%;top:${ly}%;--tc:${t.color}">
-        <span class="dotp">${esc(p.no || "")}</span><b>${esc(p.ko)}</b><small>${fmt.n(p.min)}분</small></a>`; }).join("")}
+    ${t.xi.map((x, i) => { const p = P[x.pid]; if (!p) return ""; const [lx, ly] = lay[i] || [50, 50]; return `
+      <a class="pl" href="${pHref(p)}" style="left:${lx}%;top:${ly}%;--tc:${chartColor(t.color)}">
+        <span class="dotp">${esc(p.no || "")}</span><b>${esc(p.ko)}</b><small>${fmt.n(p.min)}분</small>
+        <span class="pop ${ly < 40 ? "below" : ""} ${lx < 25 ? "al" : lx > 75 ? "ar" : ""}" role="tooltip"><b>${esc(p.ko)} · ${esc(p.roleKo)}</b>
+          <span><i>출전시간</i>${fmt.n(p.min)}분</span><span><i>골 · 도움</i>${p.g} · ${p.a}</span>
+          <span><i>xG</i>${xg(p) != null ? fmt.n(xg(p), 1) : "–"}</span><span><i>평점</i>${fmt.n(p.q, 2)}</span>
+          <span><i>ADIDAS POINT</i>${p.ap != null ? fmt.n(p.ap) : "–"}</span></span></a>`; }).join("")}
   </div>`;
 }
 
