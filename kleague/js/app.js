@@ -133,9 +133,12 @@ function groupPct(p, g) {
 
 // ------------------------------------------------------------ router
 const routes = {};
+let QS = new URLSearchParams();
 function go(h) { location.hash = h; }
 function route() {
-  const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  const [hpath, hqs = ""] = location.hash.replace(/^#\/?/, "").split("?");
+  QS = new URLSearchParams(hqs);
+  const parts = hpath.split("/").filter(Boolean).map(decodeURIComponent);
   const sec = parts[0] || "home";
   const view = $("#view");
   view.innerHTML = "";
@@ -152,6 +155,9 @@ function route() {
   } else if (sec === "scout") {
     sub = parts[1] || "search";
     (SCOUT[sub] || SCOUT.search)(view, parts[2]);
+  } else if (sec === "value") {
+    sub = parts[1] === "pv" ? "pv" : "kpv";
+    (sub === "pv" ? valuePv : viewKpv)(view);
   } else (routes[sec] || routes.home)(view, parts[1]);
   const navSec = routes[sec] || sec === "k1" || sec === "k2" || sec === "scout" ? sec : "home";
   document.body.dataset.sec = navSec === "home" && sec === "sources" ? "sources" : navSec;
@@ -159,6 +165,7 @@ function route() {
   const SUBS = {
     k1: [["teams", "팀 분석", "#/k1/teams"], ["players", "선수 분석", "#/k1/players"]],
     k2: [["teams", "팀 분석", "#/k2/teams"], ["players", "선수 분석", "#/k2/players"]],
+    value: [["kpv", "KPV 2-Track", "#/value/kpv"], ["pv", "PV 순위 · 산정 기준", "#/value/pv"]],
     scout: [["search", "일반검색", "#/scout/search"], ["rank", "데이터별 순위", "#/scout/rank"], ["filter", "데이터 필터링", "#/scout/filter"], ["compare", "특정선수 기반 비교", "#/scout/compare"]],
   };
   const sn = $("#subnav");
@@ -301,7 +308,7 @@ routes.home = view => {
     ${stat({ label: "K리그1 우승", fig: esc(champ.short), sub: `승점 ${champ.pts} · 2위와 ${champ.pts - TEAMS[1].pts}점 차`, tag: `${champ.w}승`, href: tHref(champ) })}
     ${stat({ label: "K리그2 우승", fig: esc(k2c.short), sub: `승점 ${k2c.pts} · 자동 승격`, tag: `${k2c.w}승`, href: tHref(k2c) })}
     ${stat({ label: `K리그1 득점왕 ${dot(false)}`, fig: scorer.g, unit: "골", sub: `${esc(scorer.ko)} · ${esc(T[scorer.team].short)}`, tag: `도움왕 ${esc(assister.ko)} ${assister.a}`, href: pHref(scorer) })}
-    ${stat({ label: `K리그1 선수가치 합계 ${dot(true)}`, fig: fmt.n(totalPv, 0), unit: "억원", sub: `${ACTIVE.length}명 · 승점 1점 ${fmt.n(D.params.price, 2)}억원`, tag: "PV", href: "#/value" })}
+    ${stat({ label: `K리그1 선수가치 합계 ${dot(true)}`, fig: fmt.n(totalPv, 0), unit: "억원", sub: `${ACTIVE.length}명 · 승점 1점 ${fmt.n(D.params.price, 2)}억원`, tag: "PV", href: "#/value/pv" })}
   </section>
 
   <div class="sec-h"><h2>최종 순위</h2><span class="meta">팀을 누르면 팀 분석으로 이동합니다</span></div>
@@ -321,7 +328,7 @@ routes.home = view => {
 
   <section class="grid g-main">
     <div class="card">
-      <div class="card-h"><h2>선수가치 상위</h2><a class="more" href="#/value">전체 보기</a></div>
+      <div class="card-h"><h2>선수가치 상위</h2><a class="more" href="#/value/pv">전체 보기</a></div>
       ${top.slice(0, 6).map((p, i) => `
         <a class="qrow" href="${pHref(p)}">
           <span class="rank-n">${i + 1}</span>
@@ -1180,7 +1187,7 @@ function viewPlayer(view, lg, id) {
       ${p.other ? `<p class="note" style="margin-top:8px">다른 리그 기록: ${p.other.map(x => `<a href="#/${x.league === "K2" ? "k2" : "k1"}/player/${x.id}">${x.league === "K2" ? "K리그2" : "K리그1"} ${esc(T[x.team].short)}</a> ${fmt.n(x.min)}분 ${x.g}골 ${x.a}도움`).join(" · ")} (리그별로 따로 셉니다)</p>` : ""}
     </div>
     <div class="card">
-      <div class="card-h" style="margin-bottom:0"><h2>PV · 선수가치</h2><a class="more" href="#/value">산정 기준</a></div>
+      <div class="card-h" style="margin-bottom:0"><h2>PV · 선수가치</h2><a class="more" href="#/value/pv">산정 기준</a><a class="more" href="#/value/kpv?open=${encodeURIComponent(p.id)}">KPV 보기</a></div>
       <div class="pv-fig">${fmt.pv(p.pv)}</div><span class="pv-unit">억원</span>
       <p class="meta">추정 범위 ${fmt.pv(p.pvLo)} ~ ${fmt.pv(p.pvHi)}억원 · 불확실성 ±${Math.round(b.unc * 100)}%</p>
       <div class="wf">
@@ -1366,7 +1373,8 @@ SCOUT.compare = (view, id) => {
   }
   draw();
 };
-routes.value = view => {
+routes.value = () => {};
+function valuePv(view) {
   const pr = D.params;
   const ober = ALL.find(p => p.en === "Oberdan");
   const top = LIVE.slice().sort((a, b) => b.pv - a.pv);
@@ -1444,7 +1452,342 @@ routes.value = view => {
   </section>`;
   linkRows(view);
   hookChart(view);
-};
+}
+
+// ------------------------------------------------------------ KPV 2-Track (국내 KPV-D / 해외 KPV-G)
+// 엔진: js/kpv-engine.js (tools/kpv/kpvEngine.ts 원본에서 타입만 지운 파일, 수식·계수 그대로)
+// 보완 자료: js/kpv-supplement.js (병역·국제무대·수상·계약·바이아웃, 출처 포함)
+const KE = window.KPV;
+const KSUP = window.KPV_SUP || { src: {}, military: [], intl: [], awards: [], contract: [], buyout: [] };
+const kMap = arr => Object.fromEntries((arr || []).map(([t, n, v, s]) => [`${t}:${n}`, { v, s }]));
+const KS = { mil: kMap(KSUP.military), intl: kMap(KSUP.intl), award: kMap(KSUP.awards), con: kMap(KSUP.contract), bo: kMap(KSUP.buyout) };
+const KPOS = { ST: "FW", W: "WG", AM: "AM", CM: "CM", DM: "DM", FB: "FB", CB: "CB", GK: "GK" };
+const KPOS_KO = { FW: "스트라이커", WG: "윙어", AM: "공격형 MF", CM: "중앙 MF", DM: "수비형 MF", FB: "풀백", CB: "센터백", GK: "골키퍼" };
+const KMIL_KO = { done: "군필", exempt: "면제", unmil: "미필", foreign: "외국인" };
+const KINTL_KO = { none: "없음", u23: "연령별 대표", nt: "A대표" };
+const KAWARD_KO = { none: "", best11: "베스트11", mvp_or_topscorer: "MVP·득점왕" };
+const KCONTRACT_DEFAULT = 1.5;       // 계약 비공개 시 기본값(년)
+const KMIL_FALLBACK_AGE = 28;        // 병역 확인 불가 한국 선수: 만 28세 이상 군필, 이하 미필로 가정(상무 지원 상한 만 27세)
+const KTIER = [["big", "빅클럽 · 기업구단"], ["mid", "중위권 K1"], ["k2", "K리그2"]];
+const KMKT = [["big5", "유럽 빅5"], ["eu_mid", "유럽 중소 · 2부 · MLS"], ["me", "중동"], ["j1", "일본 J1"], ["csl_new", "중국 CSL"], ["j2", "일본 J2"]];
+const KPOS_GROUP = [["all", "전체", []], ["att", "공격수", ["FW", "WG"]], ["mid", "미드필더", ["AM", "CM", "DM"]], ["def", "수비수", ["FB", "CB"]], ["gk", "골키퍼", ["GK"]]];
+const KAGE = [["", "전체"], ["20", "U-20 (20세 이하)"], ["22", "U-22 (22세 이하)"], ["23", "23세 이하"], ["25", "25세 이하"], ["28", "28세 이하"]];
+const KVAL = [["", "전체"], ["5", "5억 이상"], ["10", "10억 이상"], ["20", "20억 이상"]];
+const KSORT = [["value_desc", "KPV 높은 순"], ["value_asc", "KPV 낮은 순"], ["age_asc", "나이 어린 순"], ["perf_desc", "활약도 높은 순"], ["minutes_desc", "출전시간 순"]];
+
+function kpvInput(p) {
+  const key = `${p.team}:${p.ko}`;
+  const position = KPOS[p.role];
+  const age = Math.floor(p.age);
+  let mil, milNote = "", milSrc = null, milEst = false;
+  if (p.nat !== "KOR") { mil = "foreign"; milNote = `국적 ${p.nat}`; }
+  else if (KS.mil[key]) { mil = KS.mil[key].v; milSrc = KS.mil[key].s; }
+  else if (p.team === "GIM") { mil = "done"; milNote = "김천상무 복무 중 · 전역 시 군필"; }
+  else if ((p.split || []).some(x => x.team === "GIM")) { mil = "done"; milNote = "2026 시즌 중 김천상무 전역"; }
+  else { milEst = true; mil = age >= KMIL_FALLBACK_AGE ? "done" : "unmil"; milSrc = "sangmu";
+    milNote = age >= KMIL_FALLBACK_AGE ? "확인 자료 없음 · 상무 지원 상한(만 27세)을 넘겨 군필로 가정" : "확인 자료 없음 · 미필로 가정"; }
+  const award = KS.award[key], intl = KS.intl[key], con = KS.con[key], bo = KS.bo[key];
+  const awardTier = award ? award.v : "none";
+  const cleanSheets = p.role === "GK" ? ((p.real && p.real.cs) ?? (p.m && p.m.cs) ?? 0) : 0;
+  const perfScore = KE.estimatePerfScore({ position, minutes: p.min, goals: p.g, assists: p.a, cleanSheets, avgRating: p.q, awardTier });
+  return {
+    id: p.id, name: p.ko, club: T[p.team].ko, league: p.league === "K2" ? "k2" : "k1", age, position, minutes: p.min, perfScore,
+    contractYears: con ? con.v : KCONTRACT_DEFAULT, militaryStatus: mil, intlLevel: intl ? intl.v : "none",
+    buyoutKrw: bo ? bo.v : null, isDistress: false, isContractEstimated: !con,
+    // 화면용 메타
+    p, team: p.team, cleanSheets, awardTier, awardSrc: award && award.s, intlSrc: intl && intl.s, conSrc: con && con.s, boSrc: bo && bo.s,
+    isMilitaryEstimated: milEst, milNote, milSrc,
+  };
+}
+let KIN = null;
+const kInputs = () => KIN || (KIN = LIVE.map(kpvInput));
+const kCalc = (i, S) => S.t === "g" ? KE.calculateKpvOverseas(i, S.mkt) : KE.calculateKpvDomestic(i, S.tier);
+
+// 화면 상태 <-> URL 쿼리
+const KDEF = { t: "d", tier: "big", mkt: "eu_mid", q: "", amin: null, amax: null, pos: [], lg: [], club: [], mil: [], vmin: null, vmax: null, fa: false, bo: false, sort: "value_desc" };
+function kRead(qs) {
+  const S = JSON.parse(JSON.stringify(KDEF));
+  const num = k => { const v = qs.get(k); return v === null || v === "" || isNaN(+v) ? null : +v; };
+  const list = (k, ok) => (qs.get(k) || "").split(",").filter(x => ok.includes(x));
+  if (qs.get("t") === "g") S.t = "g";
+  if (KTIER.some(([k]) => k === qs.get("tier"))) S.tier = qs.get("tier");
+  if (KMKT.some(([k]) => k === qs.get("mkt"))) S.mkt = qs.get("mkt");
+  S.q = qs.get("q") || "";
+  S.amin = num("amin"); S.amax = num("amax"); S.vmin = num("vmin"); S.vmax = num("vmax");
+  S.pos = list("pos", Object.keys(KPOS_KO)); S.lg = list("lg", ["k1", "k2"]);
+  S.club = list("club", D.teams.map(t => t.id)); S.mil = list("mil", Object.keys(KMIL_KO));
+  S.fa = qs.get("fa") === "1"; S.bo = qs.get("bo") === "1";
+  if (KSORT.some(([k]) => k === qs.get("sort"))) S.sort = qs.get("sort");
+  return S;
+}
+function kWrite(S, open) {
+  const qs = new URLSearchParams();
+  Object.keys(KDEF).forEach(k => {
+    const v = S[k], d = KDEF[k];
+    if (Array.isArray(v)) { if (v.length) qs.set(k, v.join(",")); }
+    else if (typeof v === "boolean") { if (v) qs.set(k, "1"); }
+    else if (v != null && v !== "" && v !== d) qs.set(k, v);
+  });
+  if (open) qs.set("open", open);
+  const s = qs.toString().replace(/%2C/g, ",");
+  history.replaceState(null, "", `#/value/kpv${s ? "?" + s : ""}`);
+}
+const kFilterState = S => ({
+  search: S.q, minAge: S.amin, maxAge: S.amax, positions: S.pos, leagues: S.lg,
+  clubs: S.club.map(id => T[id].ko), militaryStatuses: S.mil, minValueKrw: S.vmin, maxValueKrw: S.vmax,
+  onlyExpiringContract: S.fa, onlyWithBuyout: S.bo, sortBy: S.sort,
+});
+const kWon = v => `${fmt.n(v, 1)}억 원`;
+const kEur = v => `€${fmt.n(v, 2)}M`;
+const kMarketLabel = S => S.t === "g" ? `해외 · ${KMKT.find(([k]) => k === S.mkt)[1]}` : `국내 · ${KTIER.find(([k]) => k === S.tier)[1]}`;
+const kSrcLink = s => s && KSUP.src[s] ? `<a class="k-src" href="${KSUP.src[s][1]}" target="_blank" rel="noopener">${esc(KSUP.src[s][0])}</a>` : "";
+function kBadges(r, long) {
+  const b = [];
+  if (r.kpv.isBuyoutCapped) b.push(`<span class="pill k-cap">바이아웃 상한 적용</span>`);
+  if (r.isContractEstimated) b.push(`<span class="pill k-est" title="잔여 계약 비공개 · 기본값 ${KCONTRACT_DEFAULT}년 적용">${long ? "계약기간 추정치" : "계약 추정"}</span>`);
+  if (r.isMilitaryEstimated) b.push(`<span class="pill k-est" title="${esc(r.milNote)}">${long ? "병역 추정치" : "병역 추정"}</span>`);
+  return b.join("");
+}
+
+function viewKpv(view) {
+  const S = kRead(QS);
+  let shown = 50, openId = QS.get("open");
+  const teamsIn = [...TEAMS, ...K2T];
+  const ageMax = Math.max(...kInputs().map(i => i.age)), ageMin = Math.min(...kInputs().map(i => i.age));
+  document.title = "KPV 선수가치 · K리그 컬러스";
+  view.innerHTML = pageHead(view, "value", "선수가치", "KPV · K리그 선수가치 2-Track",
+    "2017~2026년 K리그 실제 이적료 공개 사례 117건(국내 55건 · 해외 62건)으로 맞춘 몸값 모델입니다. 국내 이적(KPV-D)과 해외 진출(KPV-G)을 따로 계산하고, 한 값이 아니라 협상 구간(±20%)으로 보여 줍니다.") + `
+  <div class="k-stick" id="k-stick">
+    <div class="seg k-track" id="k-track" role="tablist" aria-label="시장 기준">
+      <button data-v="d" role="tab">국내 이적 기준 <b>KPV-D</b></button>
+      <button data-v="g" role="tab">해외 진출 기준 <b>KPV-G</b></button>
+    </div>
+    <div class="k-buyer"><span class="t3" id="k-buyer-l"></span><div class="chips" id="k-buyer"></div></div>
+  </div>
+  <div class="filters k-filters">
+    <button class="btn fbar" id="f-toggle" aria-expanded="false" aria-controls="f-panel"><i data-i="filter"></i>필터</button>
+    <aside class="card fpanel" id="f-panel">
+      <div class="fsec"><h3>연령</h3>
+        <div class="chips" id="k-age">${KAGE.map(([v, l]) => `<button class="chip" data-v="${v}">${l}</button>`).join("")}</div>
+        <label class="k-slider"><span class="t3">N살 이하 <b class="num" id="k-amax-v"></b></span>
+          <input type="range" id="k-amax-r" min="${ageMin}" max="${ageMax}" step="1"></label>
+        <div class="rng"><input class="inp num" type="number" id="k-amin" min="${ageMin}" max="${ageMax}" placeholder="최소" aria-label="최소 나이">
+          <input class="inp num" type="number" id="k-amax" min="${ageMin}" max="${ageMax}" placeholder="최대" aria-label="최대 나이"></div></div>
+      <div class="fsec"><h3>포지션</h3>
+        <div class="chips" id="k-pg">${KPOS_GROUP.map(([k, l]) => `<button class="chip" data-v="${k}">${l}</button>`).join("")}</div>
+        <div class="chips" id="k-pos">${Object.keys(KPOS_KO).map(k => `<button class="chip" data-v="${k}" title="${KPOS_KO[k]}">${k}</button>`).join("")}</div></div>
+      <div class="fsec"><h3>리그 · 구단</h3>
+        <div class="chips" id="k-lg"><button class="chip" data-v="k1">K리그1</button><button class="chip" data-v="k2">K리그2</button></div>
+        <select id="k-club" aria-label="구단 추가"><option value="">구단 선택 (여러 개 가능)</option>
+          <optgroup label="K리그1">${TEAMS.map(t => `<option value="${t.id}">${esc(t.ko)}</option>`).join("")}</optgroup>
+          <optgroup label="K리그2">${K2T.map(t => `<option value="${t.id}">${esc(t.ko)}</option>`).join("")}</optgroup></select>
+        <div class="chips" id="k-clubs"></div></div>
+      <div class="fsec"><h3>병역</h3>
+        <div class="chips" id="k-mil"><button class="chip" data-v="">전체</button>${Object.entries(KMIL_KO).map(([k, l]) => `<button class="chip" data-v="${k}">${l}</button>`).join("")}</div></div>
+      <div class="fsec"><h3>예상 몸값 · 계약</h3>
+        <div class="chips" id="k-val">${KVAL.map(([v, l]) => `<button class="chip" data-v="${v}">${l}</button>`).join("")}</div>
+        <div class="rng"><input class="inp num" type="number" id="k-vmin" min="0" step="1" placeholder="최소 억" aria-label="최소 몸값(억원)">
+          <input class="inp num" type="number" id="k-vmax" min="0" step="1" placeholder="최대 억" aria-label="최대 몸값(억원)"></div>
+        <label class="k-tog"><input type="checkbox" id="k-bo"> 바이아웃 보유</label>
+        <label class="k-tog"><input type="checkbox" id="k-fa"> 잔여 계약 1년 이하 (FA 임박)</label></div>
+    </aside>
+    <section class="card" style="min-width:0">
+      <div class="k-head">
+        <input class="inp" id="k-q" type="search" placeholder="선수명 · 구단명 검색" aria-label="선수명 · 구단명 검색">
+        <select id="k-sort" aria-label="정렬">${KSORT.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
+      </div>
+      <div class="k-active"><span class="count" id="k-count"></span><div class="chips" id="k-chips"></div><button class="btn sm tint" id="k-reset">필터 초기화</button></div>
+      <div id="k-list"></div>
+    </section>
+  </div>
+  <section class="card"><div class="card-h"><h2>KPV 읽는 법</h2><span class="meta">자료 기준 ${esc(KSUP.asOf || D.built)}</span></div>
+    <div class="prose">
+      <p><b>KPV = 기준가 × 활약도 × 연령 × 포지션 × 계약 × 병역 × 국제무대 × 시장계수</b> (국내 트랙은 매각 압박 계수 포함). 기준가는 K리그1 국내 7.94억 · 해외 11.63억이고 K리그2는 각각 0.914배 · 0.716배입니다. 2017~2026년 공개 이적료 117건으로 5겹 교차검증한 오차는 국내 MAPE 21.7%, 해외 19.0%(전체 20.3%, R² 0.928)입니다.</p>
+      <p><b>활약도(0~100)</b>는 사이트 DB의 평점·출전시간·득점·도움·클린시트(골키퍼)와 2026 시상식 수상으로 자동 계산합니다. 평점은 이 사이트의 모델 평점(ADIDAS POINT 포함)이고, 필드 선수의 팀 클린시트는 DB에 없어 0으로 넣습니다.</p>
+      <p><b>보완 자료</b>: 병역(아시안게임 금메달·상무 복무), 국제무대(2026 월드컵·11월 A매치·U-23 아시안컵·아시안게임), 수상(2026 K리그 대상)은 공개 기사로 채웠습니다.
+        잔여 계약은 공개 자료가 없어 모든 선수에 기본값 ${KCONTRACT_DEFAULT}년을 넣고 <span class="pill k-est">계약기간 추정치</span>를 붙입니다. 그래서 지금은 'FA 임박' 필터에 걸리는 선수가 없습니다.
+        병역을 확인하지 못한 한국 선수는 만 ${KMIL_FALLBACK_AGE}세 이상 군필, 그 아래는 미필로 두고 <span class="pill k-est">병역 추정치</span>를 붙입니다. 바이아웃은 보도된 확정 금액이 없어 비워 두었습니다.</p>
+      <p class="t3">출처: ${Object.keys(KSUP.src).map(kSrcLink).join(" · ")}</p>
+    </div>
+  </section>
+  <dialog class="k-modal" id="k-modal" aria-labelledby="k-m-title"></dialog>`;
+
+  const stick = $("#k-stick", view);
+  const topH = () => $(".top").offsetHeight;
+  stick.style.top = `${topH()}px`;
+  $("#f-panel", view).style.top = `${topH() + stick.offsetHeight + 16}px`;
+  $("#f-panel", view).style.maxHeight = `calc(100vh - ${topH() + stick.offsetHeight + 32}px)`;
+
+  const listEl = $("#k-list", view), modal = $("#k-modal", view);
+  const setOn = (sel, fn) => $$(sel + " .chip, " + sel + " button", view).forEach(c => c.classList.toggle("on", fn(c.dataset.v)));
+  function syncControls() {
+    setOn("#k-track", v => v === S.t);
+    $("#k-buyer-l", view).textContent = S.t === "g" ? "매수 시장" : "매수 구단 티어";
+    const opts = S.t === "g" ? KMKT : KTIER, cur = S.t === "g" ? S.mkt : S.tier;
+    $("#k-buyer", view).innerHTML = opts.map(([k, l]) => `<button class="chip ${k === cur ? "on" : ""}" data-v="${k}">${l}</button>`).join("");
+    $$("#k-buyer .chip", view).forEach(c => c.onclick = () => { S.t === "g" ? S.mkt = c.dataset.v : S.tier = c.dataset.v; update(); });
+    setOn("#k-age", v => S.amin == null && (v === "" ? S.amax == null : +v === S.amax));
+    $("#k-amax-r", view).value = S.amax ?? ageMax; $("#k-amax-v", view).textContent = S.amax == null ? "제한 없음" : `${S.amax}세`;
+    $("#k-amin", view).value = S.amin ?? ""; $("#k-amax", view).value = S.amax ?? "";
+    setOn("#k-pg", v => { const g = KPOS_GROUP.find(x => x[0] === v)[2]; return v === "all" ? !S.pos.length : g.length === S.pos.length && g.every(x => S.pos.includes(x)); });
+    setOn("#k-pos", v => S.pos.includes(v));
+    setOn("#k-lg", v => S.lg.includes(v));
+    $("#k-clubs", view).innerHTML = S.club.map(id => `<button class="chip on" data-v="${id}" style="--cc:${tc(id)}"><span class="cdot"></span>${esc(T[id].short)} ×</button>`).join("");
+    $$("#k-clubs .chip", view).forEach(c => c.onclick = () => { S.club = S.club.filter(x => x !== c.dataset.v); update(); });
+    setOn("#k-mil", v => v === "" ? !S.mil.length : S.mil.includes(v));
+    setOn("#k-val", v => S.vmax == null && (v === "" ? S.vmin == null : +v === S.vmin));
+    $("#k-vmin", view).value = S.vmin ?? ""; $("#k-vmax", view).value = S.vmax ?? "";
+    $("#k-bo", view).checked = S.bo; $("#k-fa", view).checked = S.fa;
+    if ($("#k-q", view).value !== S.q) $("#k-q", view).value = S.q;
+    $("#k-sort", view).value = S.sort;
+  }
+  function activeChips() {
+    const c = [];
+    const add = (l, clear) => c.push([l, clear]);
+    if (S.amin != null || S.amax != null) add(S.amin != null && S.amax != null ? `${S.amin}~${S.amax}세` : S.amax != null ? `${S.amax}세 이하` : `${S.amin}세 이상`, () => { S.amin = S.amax = null; });
+    S.pos.forEach(v => add(v, () => { S.pos = S.pos.filter(x => x !== v); }));
+    S.lg.forEach(v => add(v === "k1" ? "K리그1" : "K리그2", () => { S.lg = S.lg.filter(x => x !== v); }));
+    S.club.forEach(v => add(T[v].short, () => { S.club = S.club.filter(x => x !== v); }));
+    S.mil.forEach(v => add(KMIL_KO[v], () => { S.mil = S.mil.filter(x => x !== v); }));
+    if (S.vmin != null || S.vmax != null) add(S.vmin != null && S.vmax != null ? `${S.vmin}~${S.vmax}억` : S.vmin != null ? `${S.vmin}억 이상` : `${S.vmax}억 이하`, () => { S.vmin = S.vmax = null; });
+    if (S.bo) add("바이아웃 보유", () => { S.bo = false; });
+    if (S.fa) add("FA 임박", () => { S.fa = false; });
+    if (S.q) add(`“${S.q}”`, () => { S.q = ""; });
+    return c;
+  }
+  function draw() {
+    const rows = kInputs().map(i => ({ ...i, kpv: kCalc(i, S) }));
+    const res = KE.filterAndSortPlayers(rows, kFilterState(S));
+    const chips = activeChips();
+    $("#k-count", view).innerHTML = `총 <b>${fmt.n(res.length)}</b>명`;
+    $("#k-chips", view).innerHTML = chips.map(([l], i) => `<button class="chip on" data-i="${i}" aria-label="${esc(l)} 필터 해제">${esc(l)} ×</button>`).join("");
+    $$("#k-chips .chip", view).forEach(b => b.onclick = () => { chips[+b.dataset.i][1](); update(); });
+    $("#k-reset", view).disabled = !chips.length;
+    const top = Math.max(1, ...res.map(r => r.kpv.valueKrw));
+    listEl.innerHTML = !res.length ? `<p class="empty">조건에 맞는 선수가 없습니다.${S.fa ? " 잔여 계약이 공개된 선수가 아직 없어 FA 임박 필터는 비어 있습니다." : S.bo ? " 보도된 확정 바이아웃이 있는 선수가 아직 없습니다." : ""}</p>` : `
+      <div class="tbl-wrap"><table class="tbl k-tbl"><thead><tr><th>#</th><th>선수</th><th>팀</th><th class="r">나이</th><th>병역</th><th class="r">활약도</th><th class="r">출전</th><th style="width:30%">${S.t === "g" ? "KPV-G" : "KPV-D"} · ${esc(kMarketLabel(S))}</th></tr></thead><tbody>
+      ${res.slice(0, shown).map((r, i) => `<tr class="link" data-id="${esc(r.id)}" tabindex="0">
+        <td class="rank-n">${i + 1}</td>
+        <td>${pname(r.p, `${r.position} · ${r.league === "k2" ? "K리그2" : "K리그1"}${r.intlLevel !== "none" ? ` · ${KINTL_KO[r.intlLevel]}` : ""}${r.awardTier !== "none" ? ` · ${KAWARD_KO[r.awardTier]}` : ""}`)}</td>
+        <td>${teamTag(r.team)}</td><td class="r num">${r.age}</td>
+        <td>${KMIL_KO[r.militaryStatus]}${dot(r.isMilitaryEstimated)}</td>
+        <td class="r num">${r.perfScore}</td><td class="r num t2">${fmt.n(r.minutes)}</td>
+        <td><div class="k-val"><span class="k-fig">${kWon(r.kpv.valueKrw)}</span><span class="t3 num">(${kEur(r.kpv.valueEurM)})</span></div>
+          ${bar(r.kpv.valueKrw, top, i < 3 && S.sort === "value_desc" ? ACC : "rgba(255,255,255,.42)")}
+          <div class="k-rng t3">협상 구간 ${fmt.n(r.kpv.rangeMinKrw, 1)}~${fmt.n(r.kpv.rangeMaxKrw, 1)}억 ${kBadges(r)}</div></td></tr>`).join("")}
+      </tbody></table></div>
+      ${res.length > shown ? `<div style="text-align:center;margin-top:16px"><button class="btn" id="k-more">더 보기 (${fmt.n(res.length - shown)}명 남음)</button></div>` : ""}`;
+    $$("tr[data-id]", listEl).forEach(tr => {
+      tr.onclick = () => openModal(tr.dataset.id);
+      tr.onkeydown = e => { if (e.key === "Enter") openModal(tr.dataset.id); };
+    });
+    const more = $("#k-more", listEl); if (more) more.onclick = () => { shown += 50; draw(); };
+  }
+  function update(keepPage) {
+    if (!keepPage) shown = 50;
+    kWrite(S, openId);
+    syncControls(); draw();
+    if (openId && modal.open) openModal(openId);
+  }
+
+  // 요인 분해
+  const KF = [["vBase", "기준가", "억"], ["mPerf", "활약도"], ["mAge", "연령"], ["mPos", "포지션"], ["mContract", "계약"], ["mMil", "병역"], ["mIntl", "국제무대"], ["mTier", "매수 티어"], ["mBuyer", "매수 시장"], ["mDistress", "매각 압박"]];
+  function factorWhy(k, r) {
+    const t = S.t === "g";
+    return {
+      vBase: `${r.league === "k2" ? "K리그2" : "K리그1"} ${t ? "해외 진출" : "국내 이적"} 기준가`,
+      mPerf: `활약도 ${r.perfScore}점 · 출전 ${fmt.n(r.minutes)}분${r.minutes < 900 ? " (900분 미만 할인)" : ""}`,
+      mAge: `만 ${r.age}세`,
+      mPos: `${r.position} · ${KPOS_KO[r.position]}`,
+      mContract: `잔여 ${r.contractYears}년${r.isContractEstimated ? " (추정치)" : ""}`,
+      mMil: `${KMIL_KO[r.militaryStatus]}${r.isMilitaryEstimated ? " (추정치)" : ""}`,
+      mIntl: KINTL_KO[r.intlLevel],
+      mTier: KTIER.find(([k]) => k === S.tier)[1],
+      mBuyer: KMKT.find(([k]) => k === S.mkt)[1],
+      mDistress: "구단 갈등 · 강제 매각 없음",
+    }[k];
+  }
+  function openModal(id) {
+    const i = kInputs().find(x => x.id === id); if (!i) return;
+    openId = id; kWrite(S, openId);
+    const r = { ...i, kpv: kCalc(i, S) };
+    const dTrack = KE.calculateKpvDomestic(i, S.tier), gTrack = KE.calculateKpvOverseas(i, S.mkt);
+    const b = r.kpv.breakdown;
+    const L = Math.log(2.2);
+    let run = 1;
+    const fRows = KF.filter(([k]) => b[k] != null).map(([k, l, unit]) => {
+      const v = b[k]; run *= v;
+      if (unit) return `<div class="k-f base"><span class="k-fl">${l}</span><span class="k-fw t3">${esc(factorWhy(k, r))}</span><span class="k-fx num">${fmt.n(v, 2)}억</span><span></span><span class="k-fc num">${fmt.n(run, 2)}억</span></div>`;
+      const w = Math.min(50, Math.abs(Math.log(v)) / L * 50);
+      return `<div class="k-f"><span class="k-fl">${l}</span><span class="k-fw t3">${esc(factorWhy(k, r))}</span><span class="k-fx num ${v > 1.0005 ? "up" : v < 0.9995 ? "down" : ""}">×${fmt.n(v, 3)}</span>
+        <span class="k-dv" aria-hidden="true"><i class="${v >= 1 ? "up" : "down"}" style="${v >= 1 ? "left:50%" : `right:50%`};width:${w}%"></i></span><span class="k-fc num">${fmt.n(run, 2)}억</span></div>`;
+    }).join("");
+    const p = r.p;
+    modal.innerHTML = `<div class="k-m">
+      <header class="k-m-h"><div>
+        <div class="eyebrow">${S.t === "g" ? `KPV-G · 해외 진출 · ${esc(KMKT.find(([k]) => k === S.mkt)[1])}` : `KPV-D · 국내 이적 · ${esc(KTIER.find(([k]) => k === S.tier)[1])}`}</div>
+        <h2 id="k-m-title">${esc(p.ko)}</h2>
+        <p class="t2">${teamTag(p.team)} · ${r.position} ${KPOS_KO[r.position]} · 만 ${r.age}세 · ${r.league === "k2" ? "K리그2" : "K리그1"}</p></div>
+        <button class="x-btn" id="k-m-x" aria-label="닫기">×</button></header>
+      <div class="k-m-val"><span class="k-big">${fmt.n(r.kpv.valueKrw, 1)}<small>억 원</small></span><span class="t2 num">(${kEur(r.kpv.valueEurM)})</span></div>
+      <p class="k-m-rng">협상 구간 <b class="num">${fmt.n(r.kpv.rangeMinKrw, 1)} ~ ${fmt.n(r.kpv.rangeMaxKrw, 1)}억</b> <span class="t3">(기준가 ±20%${r.kpv.isBuyoutCapped ? ", 바이아웃으로 상한" : ""})</span></p>
+      <div class="k-m-badges">${kBadges(r, true)}</div>
+      <div class="k-m-tracks">
+        <div class="${S.t === "d" ? "on" : ""}"><span class="t3">국내 KPV-D · ${esc(KTIER.find(([k]) => k === S.tier)[1])}</span><b class="num">${kWon(dTrack.valueKrw)}</b></div>
+        <div class="${S.t === "g" ? "on" : ""}"><span class="t3">해외 KPV-G · ${esc(KMKT.find(([k]) => k === S.mkt)[1])}</span><b class="num">${kWon(gTrack.valueKrw)}</b></div>
+      </div>
+      <h3 class="k-m-sec">가치 산출 요인 분해</h3>
+      <p class="note">기준가에 계수를 차례로 곱합니다. 막대는 1.0 기준 위(청록)·아래(분홍) 정도, 오른쪽은 누적 금액입니다.</p>
+      <div class="k-fs">${fRows}
+        <div class="k-f total"><span class="k-fl">산출값</span><span class="k-fw t3">${r.kpv.isBuyoutCapped ? `바이아웃 ${fmt.n(r.buyoutKrw, 1)}억으로 상한` : "소수 첫째 자리 반올림"}</span><span></span><span></span><span class="k-fc num">${fmt.n(r.kpv.valueKrw, 1)}억</span></div></div>
+      <h3 class="k-m-sec">입력값과 출처</h3>
+      <dl class="kv k-kv">
+        <dt>활약도 ${dot(true)}</dt><dd><b class="num">${r.perfScore}</b>점 · 평점 ${fmt.n(p.q, 2)} · ${r.position === "GK" ? `클린시트 ${r.cleanSheets}` : `${p.g}골 ${p.a}도움`} · ${fmt.n(r.minutes)}분${r.awardTier !== "none" ? ` · ${KAWARD_KO[r.awardTier]} 보너스 ${kSrcLink(r.awardSrc)}` : ""}</dd>
+        <dt>잔여 계약 ${dot(r.isContractEstimated)}</dt><dd>${r.contractYears}년 ${r.isContractEstimated ? `<span class="t3">· 비공개라 기본값 적용</span>` : kSrcLink(r.conSrc)}</dd>
+        <dt>병역 ${dot(r.isMilitaryEstimated)}</dt><dd>${KMIL_KO[r.militaryStatus]} ${r.milNote ? `<span class="t3">· ${esc(r.milNote)}</span>` : ""} ${kSrcLink(r.milSrc)}</dd>
+        <dt>국제무대 ${dot(false)}</dt><dd>${KINTL_KO[r.intlLevel]} ${kSrcLink(r.intlSrc)}</dd>
+        <dt>바이아웃 ${dot(false)}</dt><dd>${r.buyoutKrw != null ? `${fmt.n(r.buyoutKrw, 1)}억 ${kSrcLink(r.boSrc)}` : `<span class="t3">보도된 확정 금액 없음</span>`}</dd>
+      </dl>
+      <div class="k-m-foot"><a class="btn" href="${pHref(p)}">선수 프로필</a><span class="t3">사이트 PV ${fmt.won(p.pv)}와는 다른 모델입니다.</span></div>
+    </div>`;
+    $("#k-m-x", modal).onclick = () => modal.close();
+    if (!modal.open) modal.showModal();
+  }
+  modal.addEventListener("close", () => { openId = null; kWrite(S, null); });
+  modal.addEventListener("click", e => { if (e.target === modal) modal.close(); });
+
+  // 이벤트
+  $$("#k-track button", view).forEach(c => c.onclick = () => { S.t = c.dataset.v; update(); });
+  $$("#k-age .chip", view).forEach(c => c.onclick = () => { S.amin = null; S.amax = c.dataset.v === "" ? null : +c.dataset.v; update(); });
+  $("#k-amax-r", view).oninput = e => { S.amax = +e.target.value >= ageMax ? null : +e.target.value; update(); };
+  const numIn = (id, k) => $(id, view).oninput = e => { const v = e.target.value; S[k] = v === "" || isNaN(+v) ? null : +v; kWrite(S, openId); draw(); syncChipsOnly(); };
+  numIn("#k-amin", "amin"); numIn("#k-amax", "amax"); numIn("#k-vmin", "vmin"); numIn("#k-vmax", "vmax");
+  function syncChipsOnly() {
+    setOn("#k-age", v => S.amin == null && (v === "" ? S.amax == null : +v === S.amax));
+    $("#k-amax-r", view).value = S.amax ?? ageMax; $("#k-amax-v", view).textContent = S.amax == null ? "제한 없음" : `${S.amax}세`;
+    setOn("#k-val", v => S.vmax == null && (v === "" ? S.vmin == null : +v === S.vmin));
+  }
+  $$("#k-pg .chip", view).forEach(c => c.onclick = () => {
+    const g = KPOS_GROUP.find(x => x[0] === c.dataset.v)[2];
+    const same = g.length === S.pos.length && g.every(x => S.pos.includes(x));
+    S.pos = same ? [] : [...g]; update();
+  });
+  const toggle = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
+  $$("#k-pos .chip", view).forEach(c => c.onclick = () => { S.pos = toggle(S.pos, c.dataset.v); update(); });
+  $$("#k-lg .chip", view).forEach(c => c.onclick = () => { S.lg = toggle(S.lg, c.dataset.v); update(); });
+  $("#k-club", view).onchange = e => { const v = e.target.value; if (v && !S.club.includes(v)) S.club = [...S.club, v]; e.target.value = ""; update(); };
+  $$("#k-mil .chip", view).forEach(c => c.onclick = () => { S.mil = c.dataset.v === "" ? [] : toggle(S.mil, c.dataset.v); update(); });
+  $$("#k-val .chip", view).forEach(c => c.onclick = () => { S.vmax = null; S.vmin = c.dataset.v === "" ? null : +c.dataset.v; update(); });
+  $("#k-bo", view).onchange = e => { S.bo = e.target.checked; update(); };
+  $("#k-fa", view).onchange = e => { S.fa = e.target.checked; update(); };
+  $("#k-q", view).oninput = e => { S.q = e.target.value; kWrite(S, openId); draw(); };
+  $("#k-sort", view).onchange = e => { S.sort = e.target.value; update(); };
+  $("#k-reset", view).onclick = () => { Object.assign(S, JSON.parse(JSON.stringify(KDEF)), { t: S.t, tier: S.tier, mkt: S.mkt }); update(); };
+  $("#f-toggle", view).onclick = e => { const pn = $("#f-panel", view); const o = pn.classList.toggle("open"); e.currentTarget.setAttribute("aria-expanded", o); };
+
+  syncControls(); draw();
+  if (openId) openModal(openId);
+}
 
 routes.sources = view => {
   const NW = "https://namu.wiki/w/";
@@ -1558,7 +1901,7 @@ routes.insight = view => {
       big: [fmt.pv(peak.v), "억원"],
       body: `K리그1에서 900분 이상 뛴 ${pool.length}명의 나이대별 평균 PV입니다. 활약이 같아도 나이가 어리면 남은 전성기와 되팔 수 있는 값이 커서 PV가 높게 나옵니다.${band[0].v > band[2].v ? " 21세 이하는 성장 옵션이 더해져 25~27세보다도 평균이 높습니다." : ""}`,
       chart: hbars(band.map(b => ({ l: b.l, v: b.v, cls: b === peak ? "hi" : "", est: true })), { f: v => `${fmt.n(v, 1)}억` }) + `<p class="note" style="margin-top:8px">${band.map(b => `${b.l} ${b.n}명`).join(" · ")}</p>`,
-      note: "PV는 모델 추정값입니다. 산정 방식은 선수가치 화면에 있습니다.", more: ["#/value", "PV 산정 기준"] },
+      note: "PV는 모델 추정값입니다. 산정 방식은 선수가치 화면에 있습니다.", more: ["#/value/pv", "PV 산정 기준"] },
   ];
   view.innerHTML = pageHead(view, "insight", "분석", "데이터로 읽는 2026 K리그", "순위표만으로는 보이지 않는 여섯 가지 흐름을 숫자로 정리했습니다. 모든 문장과 그래프는 이 사이트의 데이터에서 바로 계산합니다.") + `
   <nav class="ins-lede" aria-label="이 페이지의 분석">${stories.map((st, i) => `<a href="#/insight" data-jump="${st.id}"><span class="n">${String(i + 1).padStart(2, "0")} · ${esc(st.kick)}</span><h3>${esc(st.title)}</h3></a>`).join("")}</nav>
