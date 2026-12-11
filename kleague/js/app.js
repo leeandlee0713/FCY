@@ -465,7 +465,7 @@ const T_RANK_ALL = [
   ["avgAge", "평균 나이(낮은 순)", t => t.avgAge, 1, "fin", true], ["u23Share", "U23 출전 비중", t => t.u23Share * 100, 0, "fin", false, false, "%"],
 ];
 const T_RANK = { k1: T_RANK_ALL, k2: T_RANK_ALL };
-const newTS = () => ({ rank: "pts", sel: null, cmp: null, mode: "pca", view: "card", type: "all", diff: "gap", lower: "k3", ovl: false, pos: "all", sort: "min", dir: -1 });
+const newTS = () => ({ rank: "pts", sel: null, cmp: null, mode: "pca", gx: "own", gy: "act", view: "card", type: "all", diff: "gap", lower: "k3", ovl: false, pos: "all", sort: "min", dir: -1 });
 const TSTATE = { k1: newTS(), k2: newTS() };
 
 // 팀 목록 전술 유형: 게임모델 이름(t.model)의 키워드로 묶는다. 한 팀이 여러 유형에 들 수 있다.
@@ -594,8 +594,39 @@ function keyDiff(lg, a, b) {
 }
 
 // 지도 보기: 종합 PCA + 직관적 2축 프리셋 3개. 프리셋 축은 모두 공식 기록에서 바로 읽는 값이다.
+// 게임모델 축 지수 4개. 모두 사이트 데이터(포털 공식 기록 + 게임모델 지표)의 리그 안 z점수 평균이다.
+// 항목: [이름, 값 함수, 부호]. 부호가 -1이면 값이 작을수록 지수가 올라간다.
+const GI_ITEM = {
+  poss: ["점유율", t => t.poss], pass: ["경기당 패스", t => t.gm.pass], acc: ["패스 성공률", t => t.gm.acc], back: ["후방 패스 비중", t => t.gm.back],
+  long: ["롱패스 비중", t => t.gm.long], gklong: ["GK 롱패스 비중", t => t.gm.gklong], aerial: ["공중 경합 비중", t => t.gm.aerial],
+  fwd: ["전방 패스 비중", t => t.gm.fwd], tilt: ["공격지역 패스 비중", t => t.gm.tilt], shotpass: ["패스 100회당 슈팅", t => t.gm.shotpass],
+  drib: ["패스 100회당 드리블", t => t.gm.drib], intens: ["수비 강도", t => t.gm.intens], height: ["전방 수비 가담", t => t.gm.height],
+  deep: ["걷어내기·블록 비중", t => t.gm.deep], shots: ["경기당 슈팅", t => t.style.shots], xg: ["np-xG/90", t => t.xg90],
+  press: ["경기당 볼 탈취", t => t.style.press],
+};
+const GI = {
+  act: { n: "능동 · 수동", lo: "수동형", hi: "능동형", d: "공을 쥐고, 상대 진영을 차지하고, 높은 곳에서 적극적으로 되찾는 정도(공·수 10개 지표 통합)",
+    items: [["poss", 1], ["pass", 1], ["tilt", 1], ["shots", 1], ["xg", 1], ["intens", 1], ["height", 1], ["deep", -1], ["long", -1], ["gklong", -1]] },
+  own: { n: "소유 · 비소유", lo: "비소유", hi: "소유", d: "공을 오래 갖는 정도", items: [["poss", 1], ["pass", 1], ["acc", 1], ["back", 1]] },
+  pass: { n: "숏패스 · 다이렉트", lo: "숏패스", hi: "다이렉트", d: "짧게 연결하는가, 길고 곧게 보내는가", items: [["long", 1], ["gklong", 1], ["aerial", 1], ["fwd", 1], ["acc", -1]] },
+  tempo: { n: "템포", lo: "낮은 템포", hi: "높은 템포", d: "적은 패스로 빨리 전진·마무리하고, 공을 잃으면 곧바로 되찾으려는 정도",
+    items: [["shotpass", 1], ["fwd", 1], ["drib", 1], ["intens", 1], ["press", 1], ["pass", -1]] },
+};
+const GI_CACHE = {};
+function giVal(lg, key, t) {
+  const ck = lg.key + key;
+  if (!GI_CACHE[ck]) {
+    const n = lg.teams.length, raw = {};
+    const zs = GI[key].items.map(([k, sg]) => { const f = GI_ITEM[k][1], v = lg.teams.map(f), mu = v.reduce((a, b) => a + b) / n, sd = Math.sqrt(v.reduce((a, b) => a + (b - mu) ** 2, 0) / n) || 1; return x => sg * (f(x) - mu) / sd; });
+    lg.teams.forEach(x => raw[x.id] = zs.reduce((s, z) => s + z(x), 0) / zs.length);
+    const v = Object.values(raw), mu = v.reduce((a, b) => a + b) / n, sd = Math.sqrt(v.reduce((a, b) => a + (b - mu) ** 2, 0) / n) || 1;
+    GI_CACHE[ck] = Object.fromEntries(Object.entries(raw).map(([k, x]) => [k, (x - mu) / sd]));
+  }
+  return GI_CACHE[ck][t.id];
+}
 const MAP_MODES = [
   ["pca", "종합 게임모델 (PCA)"],
+  ["gi", "게임모델 축 선택"],
   ["poss", "점유율 × 공격지역 패스", { x: t => t.poss, y: t => t.gm.tilt, xl: ["점유율 낮음", "점유율 높음"], yl: ["공격지역 패스 적음", "공격지역 패스 많음"],
     q: ["저점유 · 전방 직행", "고점유 · 전방 장악", "저점유 · 후방 대기", "고점유 · 후방 순환"], fx: v => `${fmt.n(v, 1)}%`, fy: v => `${fmt.n(v, 1)}%`, xn: "점유율", yn: "공격지역 패스 비중" }],
   ["press", "수비 강도 × 전방 수비 가담", { x: t => t.gm.intens, y: t => t.gm.height, xl: ["수비 강도 낮음", "수비 강도 높음"], yl: ["수비 라인 중심", "전방부터 가담"],
@@ -630,6 +661,8 @@ function gmScatter({ pts, sel, cmp, near, sims, axisL, quad, cx, cy, w = 760, hg
   g += `<text class="axl" transform="translate(${pad.l - 10} ${CY}) rotate(-90)" text-anchor="middle">← ${esc(axisL.l)}</text>`;
   g += `<text class="axl" x="${CX}" y="${pad.t - 12}" text-anchor="middle">↑ ${esc(axisL.t)}</text>`;
   g += `<text class="axl" x="${CX}" y="${hgt - pad.b + 22}" text-anchor="middle">↓ ${esc(axisL.b)}</text>`;
+  if (axisL.yn) g += `<text class="axt" x="${pad.l}" y="${pad.t - 12}">세로축 · ${esc(axisL.yn)}</text>`;
+  if (axisL.xn) g += `<text class="axt" x="${w - pad.r}" y="${hgt - pad.b + 22}" text-anchor="end">가로축 · ${esc(axisL.xn)}</text>`;
   // 연결선 + 유사도 배지
   const ps = pts.find(p => p.id === sel);
   const linkIds = [...new Set([...near, cmp])].filter(id => id !== sel);
@@ -687,6 +720,11 @@ function teamMap(box, lg, id) {
           <select id="tm-s">${lg.teams.map(t => `<option value="${t.id}" ${t.id === t0.id ? "selected" : ""}>${esc(t.ko)}</option>`).join("")}</select></label>
           <a class="btn sm" href="${tHref(t0)}">${esc(t0.short)} 상세 →</a></div></div>
       <div class="seg seg-wrap" id="tm-mode">${MAP_MODES.map(([k, l]) => `<button data-v="${k}">${esc(l)}</button>`).join("")}</div>
+      <div class="gi-ctl" id="tm-gi" hidden>
+        <label class="field inline"><span>가로축</span><select id="tm-gx">${Object.entries(GI).map(([k, g]) => `<option value="${k}">${g.lo} ↔ ${g.hi}</option>`).join("")}</select></label>
+        <label class="field inline"><span>세로축</span><select id="tm-gy">${Object.entries(GI).map(([k, g]) => `<option value="${k}">${g.lo} ↔ ${g.hi}</option>`).join("")}</select></label>
+        <button class="btn xs" id="tm-gswap" type="button">축 바꾸기 ⇄</button>
+      </div>
       <div class="map-stage"><div id="tm-plot"></div><div class="map-tip" id="tm-tip" hidden></div></div>
       <p class="note" id="tm-note" style="margin-top:8px"></p>
     </div>
@@ -710,6 +748,7 @@ function teamMap(box, lg, id) {
 
   const drawPlot = () => {
     $$("#tm-mode button", box).forEach(b => b.classList.toggle("on", b.dataset.v === S.mode));
+    $("#tm-gi", box).hidden = S.mode !== "gi";
     const near = sims.slice(0, 3).map(s => s.t.id);
     const mode = MAP_MODES.find(m => m[0] === S.mode);
     let xy, axisL, quad, cx = 0, cy = 0, note;
@@ -718,15 +757,24 @@ function teamMap(box, lg, id) {
       xy = pc.xy;
       const ld = pc.comps.map(u => GM_F.map((f, j) => [f[0], u[j]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 2));
       const side = (l, s) => l.map(([k, v]) => `${GM_SHORT[k]}${v * s > 0 ? "↑" : "↓"}`).join(" ");
-      axisL = { r: side(ld[0], 1), l: side(ld[0], -1), t: side(ld[1], 1), b: side(ld[1], -1) };
+      axisL = { r: side(ld[0], 1), l: side(ld[0], -1), t: side(ld[1], 1), b: side(ld[1], -1), xn: `주성분 1 (설명력 ${Math.round(pc.ev[0] * 100)}%)`, yn: `주성분 2 (${Math.round(pc.ev[1] * 100)}%)` };
       const one = (c, s) => { const [k, v] = ld[c][0]; return `${GM_SHORT[k]} ${v * s > 0 ? "많음" : "적음"}`; };
       quad = [`${one(0, -1)} · ${one(1, 1)}`, `${one(0, 1)} · ${one(1, 1)}`, `${one(0, -1)} · ${one(1, -1)}`, `${one(0, 1)} · ${one(1, -1)}`];
       note = `가로축 설명력 ${Math.round(pc.ev[0] * 100)}%, 세로축 ${Math.round(pc.ev[1] * 100)}%. 두 축이 게임모델 지표 18개 차이의 ${Math.round((pc.ev[0] + pc.ev[1]) * 100)}%를 설명합니다. 가운데 십자선은 리그 평균입니다. 유사도 배지는 지도 두 축이 아니라 18개 지표 전체로 계산합니다.`;
+    } else if (S.mode === "gi") {
+      if (S.gx === S.gy) S.gy = Object.keys(GI).find(k => k !== S.gx);
+      const gx = GI[S.gx], gy = GI[S.gy];
+      $("#tm-gx", box).value = S.gx; $("#tm-gy", box).value = S.gy;
+      xy = lg.teams.map(t => [giVal(lg, S.gx, t), giVal(lg, S.gy, t)]);
+      axisL = { r: gx.hi, l: gx.lo, t: gy.hi, b: gy.lo, xn: `${gx.lo} ↔ ${gx.hi}`, yn: `${gy.lo} ↔ ${gy.hi}` };
+      quad = [`${gx.lo} · ${gy.hi}`, `${gx.hi} · ${gy.hi}`, `${gx.lo} · ${gy.lo}`, `${gx.hi} · ${gy.lo}`];
+      const its = g => g.items.map(([k, sg]) => `${GI_ITEM[k][0]}${sg < 0 ? "(역)" : ""}`).join(", ");
+      note = `가로축 ${gx.lo} ↔ ${gx.hi}: ${gx.d}. 지표 ${its(gx)}. 세로축 ${gy.lo} ↔ ${gy.hi}: ${gy.d}. 지표 ${its(gy)}. 각 지표를 ${lg.name} 안 z점수로 바꿔 평균한 값이며 십자선(0)이 리그 평균입니다. (역)은 값이 작을수록 오른쪽·위쪽입니다.`;
     } else {
       const m = mode[2];
       xy = lg.teams.map(t => [m.x(t), m.y(t)]);
       cx = xy.reduce((s, p) => s + p[0], 0) / xy.length; cy = xy.reduce((s, p) => s + p[1], 0) / xy.length;
-      axisL = { r: m.xl[1], l: m.xl[0], t: m.yl[1], b: m.yl[0] };
+      axisL = { r: m.xl[1], l: m.xl[0], t: m.yl[1], b: m.yl[0], xn: m.xn, yn: m.yn };
       quad = m.q;
       note = `가로축 ${m.xn}, 세로축 ${m.yn}. 십자선은 리그 평균(${m.fx(cx)}, ${m.fy(cy)})입니다.${S.mode === "press" ? " 이벤트 위치 데이터가 없어 PPDA·수비 라인 높이 대신 공식 기록으로 계산한 수비 강도와 전방 수비 가담 지수를 씁니다." : ""} 유사도 배지는 18개 게임모델 지표 전체로 계산합니다.`;
     }
@@ -784,6 +832,9 @@ function teamMap(box, lg, id) {
   const drawAll = () => { drawPlot(); drawSide(); drawCmp(); };
   $("#tm-s", box).onchange = e => go(`#/${lg.key}/teams/map/${e.target.value}`);
   $$("#tm-mode button", box).forEach(b => b.onclick = () => { S.mode = b.dataset.v; drawPlot(); });
+  $("#tm-gx", box).onchange = e => { S.gx = e.target.value; if (S.gx === S.gy) S.gy = Object.keys(GI).find(k => k !== S.gx); drawPlot(); };
+  $("#tm-gy", box).onchange = e => { S.gy = e.target.value; if (S.gy === S.gx) S.gx = Object.keys(GI).find(k => k !== S.gy); drawPlot(); };
+  $("#tm-gswap", box).onclick = () => { [S.gx, S.gy] = [S.gy, S.gx]; drawPlot(); };
   $$("#tm-diff button", box).forEach(b => b.onclick = () => { S.diff = b.dataset.v; drawCmp(); });
   drawAll();
 }
