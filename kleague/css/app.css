@@ -633,14 +633,14 @@ a.stat:hover .arrow { color: var(--sc); }
   .map-tip { width: 210px; }
   .gm-map .quad { font-size: 11.5px; }
   .pitch-wrap .pl .pop { display: none !important; }
+}
+
 /* ------------------------------------------------------------ KPV 2-Track (선수가치 > KPV) */
 .k-stick { position: sticky; z-index: 20; display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding: 12px 0; margin-top: 12px;
   background: rgba(6, 6, 8, .94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
 .k-track button { height: 36px; padding: 0 16px; font-size: 14px; }
 .k-track button b { font-weight: 700; margin-left: 4px; }
 .k-track button.on { background: var(--pc); color: #000; box-shadow: var(--glow); }
-.k-buyer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
-.k-buyer .chip { height: 30px; font-size: 12.5px; }
 .k-filters .fpanel select { width: 100%; }
 .k-slider { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
 .k-slider b { color: var(--pc); }
