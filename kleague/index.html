@@ -21,11 +21,9 @@
     </a>
     <nav class="nav" id="nav" aria-label="주 메뉴">
       <a href="#/" data-sec="home">홈</a>
-      <a href="#/k1/teams" data-sec="k1">K리그1</a>
-      <a href="#/k2/teams" data-sec="k2">K리그2</a>
+      <button type="button" data-sec="stats" id="nav-stats" aria-expanded="false" aria-controls="subnav">통계<i data-i="chev" class="nav-chev"></i></button>
       <a href="#/scout/search" data-sec="scout">스카우팅</a>
       <a href="#/value" data-sec="value">선수가치</a>
-      <a href="#/insight" data-sec="insight">분석</a>
     </nav>
     <label class="search">
       <i data-i="search"></i>
@@ -34,7 +32,7 @@
       <div class="search-pop" id="search-pop" hidden></div>
     </label>
   </div>
-  <nav class="subnav" id="subnav" aria-label="하위 메뉴" hidden></nav>
+  <div class="subwrap" id="subwrap"><nav class="subnav" id="subnav" aria-label="하위 메뉴"></nav></div>
 </header>
 <main id="view" class="view" tabindex="-1"></main>
 <footer class="foot">

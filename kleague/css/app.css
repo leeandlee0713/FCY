@@ -827,3 +827,55 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .g-stats .stat + .stat { border-left: 0; border-top: 1px solid var(--line); }
   .nav a { padding: 0 8px; font-size: 14px; }
 }
+
+/* ------------------------------------------------------------ 간결화: 통계 메뉴 · 접는 설명 */
+.nav button { position: relative; display: flex; align-items: center; gap: 4px; padding: 0 12px; background: none; border: 0; cursor: pointer; color: var(--t2); font-size: 15px; font-weight: 500; white-space: nowrap; transition: color .15s var(--ease); }
+.nav button:hover { color: var(--t1); }
+.nav button.on, .nav button.peek { color: var(--pc); font-weight: 700; }
+.nav button.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; background: var(--pc); box-shadow: var(--glow); }
+.nav .nav-chev { width: 14px; height: 14px; transform: rotate(90deg); transition: transform .22s var(--ease); opacity: .7; }
+.nav .nav-chev svg { width: 14px; height: 14px; }
+.nav button[aria-expanded="true"] .nav-chev { transform: rotate(-90deg); }
+
+/* 하단 카테고리: 높이는 grid 행으로, 내용은 살짝 내려오며 나타난다 */
+.subwrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .26s var(--ease); }
+.subwrap.open { grid-template-rows: 1fr; }
+.subwrap > .subnav { min-height: 0; height: auto; overflow: hidden; opacity: 0; transform: translateY(-6px); transition: opacity .2s var(--ease), transform .26s var(--ease); }
+.subwrap.open > .subnav { opacity: 1; transform: none; overflow-x: auto; }
+.subnav { width: 100%; }
+.subnav > a, .subnav .sn-seg { margin: 7px 0; flex: none; }
+.subnav .sn-seg { margin-left: auto; display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--subtle); }
+.subnav .sn-seg a { height: 26px; padding: 0 14px; font-size: 13.5px; }
+.subnav .sn-seg a.on { background: var(--t1); color: #000; box-shadow: none; }
+
+details.fold-note { margin-top: 10px; }
+details.fold-note > summary, details.fold > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; color: var(--t2); font-size: 13px; font-weight: 500; }
+details.fold-note > summary::-webkit-details-marker, details.fold > summary::-webkit-details-marker { display: none; }
+details.fold-note > summary::before, details.fold > summary::before { content: "+"; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line-2); font-size: 13px; line-height: 1; }
+details[open].fold-note > summary::before, details[open].fold > summary::before { content: "–"; }
+details.fold-note > summary:hover, details.fold > summary:hover { color: var(--pc); }
+details.fold-note > .note { margin-top: 8px !important; }
+details.fold { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+details.fold > summary { display: flex; padding: 16px 20px; font-size: 16px; font-weight: 700; color: var(--t1); }
+details.fold > .fold-body { padding: 0 20px 20px; border: 0; background: none; }
+details.fold > .fold-body > * + * { margin-top: 16px; }
+details.fold > .card.fold-body { padding: 0 20px 20px; }
+.more-row { text-align: center; padding: 16px 0 20px; }
+.page-h h1 { font-size: 28px; }
+.page-h p { font-size: 14.5px; margin-top: 4px; }
+
+@media (max-width: 980px) {
+  .nav button { padding: 0 10px; }
+  .nav button.on::after { left: 10px; right: 10px; }
+}
+@media (max-width: 600px) {
+  .nav button { font-size: 14.5px; }
+  .subnav > a, .subnav .sn-seg { margin: 6px 0; }
+  .subnav .sn-seg a { height: 30px; }
+  details.fold > summary { padding: 14px 16px; }
+  details.fold > .fold-body, details.fold > .card.fold-body { padding: 0 16px 16px; }
+  .page-h h1 { font-size: 24px; }
+}
+details.fold-in { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+details.fold-in > summary { font-size: 14px; color: var(--t1); font-weight: 600; }
+details.fold-in[open] > summary { margin-bottom: 14px; }
