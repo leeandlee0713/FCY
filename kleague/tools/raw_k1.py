@@ -2,12 +2,12 @@
 """K리그1 2026 원자료.
 
 출처
-- 순위·득점·도움 순위·감독·경기장·관중: 위키백과 '2026 K League 1' (2026-12-07 조회)
-- 선수 명단·생년월일·출전(선발+교체)·득점: 위키백과 각 구단 2026 시즌 문서(서울·울산·전북·강원·포항)
-  나머지 구단은 위키백과 구단 문서의 현 명단
-- 시즌 세부 스탯(평점·xG·xA·출전시간·찬스메이킹·수비 지표·GK 지표): FotMob 팀 통계 페이지
-  (구단별 수집 시점이 9~12월로 다름. 각 지표는 구단별 상위 3명까지만 공개됨)
-- 연봉: 한국프로축구연맹 2025시즌 연봉 공개(경인일보·트위그 보도 인용)
+- 순위·득점·도움·팀 점유율·팀 기대득점(np-xG)·선수 xG·부가기록·ADIDAS POINT·등록 프로필:
+  K리그 데이터 포털(portal.kleague.com), 2026-12-11 조회
+- 시즌 개요·감독·실좌석: 나무위키 '하나은행 K리그1 2026'과 각 경기장 문서
+- 평균 관중: K리그 공식 관중 기록(kleague.com/record/audience.do), 정규 라운드 228경기 기준
+- 연봉: 한국프로축구연맹 2025시즌 연봉 공식 공지(kleague.com news seq=93936)
+- 선수 행의 추가지표(min·rt 등)는 예전 수집분이다. 포털 기록이 붙는 선수는 포털 값이 우선한다.
 
 선수 행 형식
   no|역할|한글이름|영문|국적|출생|선발|교체|득점|도움|추가지표
@@ -21,31 +21,31 @@
 """
 
 TEAMS = [
-  # id, 한글, 약칭, 영문, 연고, 경기장, 수용, 감독, 창단, 운영형태, 색, 순위, 경기, 승, 무, 패, 득, 실, 승점, xG(FotMob), 점유율, 2025 연봉총액(억, 출처구분), 평균관중
+  # id, 한글, 약칭, 영문, 연고, 경기장, 수용, 감독, 창단, 운영형태, 색, 순위, 경기, 승, 무, 패, 득, 실, 승점, np-xG(포털), 점유율(포털), 90분당 np-xG, 2025 연봉총액(억, 출처구분), 평균관중(공식)
   dict(id="SEO", ko="FC서울", short="서울", en="FC Seoul", city="서울", stadium="서울월드컵경기장", cap=66704, manager="김기동", founded=1983, owner="기업(GS)", color="#ff4d5e",
-       rank=1, p=38, w=22, d=8, l=8, gf=68, ga=34, pts=74, xg=60.7, poss=56.3, pay=135.6, paySrc="est-avg", payNote="2025 1인 평균 4억1077만원(공개) × 등록 인원 33명", att=22070, attSrc="pub"),
+       rank=1, p=38, w=22, d=8, l=8, gf=68, ga=34, pts=74, xg=58.92, poss=55.81, xg90=1.37, pay=153.0, paySrc="official-2025", payNote="2025 연봉 총액 153.0억원(연맹 공식 공지)", att=21352, attSrc="official"),
   dict(id="DJN", ko="대전하나시티즌", short="대전", en="Daejeon Hana Citizen", city="대전", stadium="대전월드컵경기장", cap=40903, manager="황선홍", founded=1997, owner="기업(하나금융)", color="#b18cff",
-       rank=2, p=38, w=16, d=11, l=11, gf=62, ga=47, pts=59, xg=54.2, poss=52.9, pay=168.3, paySrc="est-avg", payNote="2025 1인 평균 5억997만원(공개) × 등록 인원 33명", att=None),
-  dict(id="ULS", ko="울산HD", short="울산", en="Ulsan HD", city="울산", stadium="울산문수축구경기장", cap=44102, manager="김현석", founded=1983, owner="기업(HD현대)", color="#3da5ff",
-       rank=3, p=38, w=17, d=6, l=15, gf=59, ga=56, pts=57, xg=58.2, poss=47.5, pay=206.5, paySrc="pub", payNote="2025 연봉 총액 206억4858만원(연맹 공개)", att=None),
-  dict(id="GWN", ko="강원FC", short="강원", en="Gangwon FC", city="강원", stadium="강릉하이원아레나", cap=22333, manager="정경호", founded=2008, owner="도민구단", color="#ff9a3d",
-       rank=4, p=38, w=13, d=16, l=9, gf=50, ga=39, pts=55, xg=47.3, poss=52.4, pay=95.0, paySrc="est-rem", payNote="공개 총액(1368억)에서 공개 구단을 뺀 잔여액 배분 추정", att=None),
-  dict(id="JBK", ko="전북현대", short="전북", en="Jeonbuk Hyundai Motors", city="전주", stadium="전주월드컵경기장", cap=42477, manager="정정용", founded=1994, owner="기업(현대자동차)", color="#2fe39a",
-       rank=5, p=38, w=14, d=13, l=11, gf=49, ga=39, pts=55, xg=56.8, poss=55.4, pay=201.4, paySrc="pub", payNote="2025 연봉 총액 201억4142만원(연맹 공개)", att=None),
-  dict(id="ICN", ko="인천유나이티드", short="인천", en="Incheon United", city="인천", stadium="인천축구전용경기장", cap=20891, manager="윤정환", founded=2003, owner="시민구단", color="#4dd2ff",
-       rank=6, p=38, w=14, d=10, l=14, gf=48, ga=44, pts=52, xg=44.1, poss=53.1, pay=107.6, paySrc="pub", payNote="2025 K리그2 시즌 연봉 총액 107억6012만원(연맹 공개)", att=None),
+       rank=2, p=38, w=16, d=11, l=11, gf=62, ga=47, pts=59, xg=51.65, poss=51.51, xg90=1.21, pay=199.3, paySrc="official-2025", payNote="2025 연봉 총액 199.3억원(연맹 공식 공지)", att=7920, attSrc="official"),
+  dict(id="ULS", ko="울산HD", short="울산", en="Ulsan HD", city="울산", stadium="울산문수축구경기장", cap=37119, manager="김현석", founded=1983, owner="기업(HD현대)", color="#3da5ff",
+       rank=3, p=38, w=17, d=6, l=15, gf=59, ga=56, pts=57, xg=56.32, poss=47.52, xg90=1.32, pay=206.5, paySrc="official-2025", payNote="2025 연봉 총액 206.5억원(연맹 공식 공지)", att=11675, attSrc="official"),
+  dict(id="GWN", ko="강원FC", short="강원", en="Gangwon FC", city="강원", stadium="강릉하이원아레나", cap=21416, manager="정경호", founded=2008, owner="도민구단", color="#ff9a3d",
+       rank=4, p=38, w=13, d=16, l=9, gf=50, ga=39, pts=55, xg=43.91, poss=52.1, xg90=1.03, pay=92.6, paySrc="official-2025", payNote="2025 연봉 총액 92.6억원(연맹 공식 공지)", att=5825, attSrc="official"),
+  dict(id="JBK", ko="전북현대", short="전북", en="Jeonbuk Hyundai Motors", city="전주", stadium="전주월드컵경기장", cap=34357, manager="정정용", founded=1994, owner="기업(현대자동차)", color="#2fe39a",
+       rank=5, p=38, w=14, d=13, l=11, gf=49, ga=39, pts=55, xg=54.06, poss=54.3, xg90=1.25, pay=201.4, paySrc="official-2025", payNote="2025 연봉 총액 201.4억원(연맹 공식 공지)", att=14608, attSrc="official"),
+  dict(id="ICN", ko="인천유나이티드", short="인천", en="Incheon United", city="인천", stadium="인천축구전용경기장", cap=18912, manager="윤정환", founded=2003, owner="시민구단", color="#4dd2ff",
+       rank=6, p=38, w=14, d=10, l=14, gf=48, ga=44, pts=52, xg=41.76, poss=52.89, xg90=0.97, pay=107.6, paySrc="official-2025", payNote="2025 K리그2 시즌 연봉 총액 107.6억원(연맹 공식 공지)", att=10048, attSrc="official"),
   dict(id="JEJ", ko="제주SK", short="제주", en="Jeju SK", city="제주", stadium="제주월드컵경기장", cap=29791, manager="세르지우 코스타", founded=1982, owner="기업(SK에너지)", color="#ff7a3d",
-       rank=7, p=38, w=14, d=12, l=12, gf=45, ga=40, pts=54, xg=41.3, poss=46.2, pay=115.0, paySrc="est-rem", payNote="공개 총액 잔여액 배분 추정", att=None),
-  dict(id="ANY", ko="FC안양", short="안양", en="FC Anyang", city="안양", stadium="안양종합운동장", cap=17143, manager="류병훈", founded=2013, owner="시민구단", color="#c9a6ff",
-       rank=8, p=38, w=13, d=14, l=11, gf=45, ga=51, pts=53, xg=42.7, poss=46.2, pay=70.9, paySrc="pub", payNote="2025 연봉 총액 70억9353만원(연맹 공개)", att=None),
-  dict(id="POH", ko="포항스틸러스", short="포항", en="Pohang Steelers", city="포항", stadium="포항스틸야드", cap=17443, manager="김성재(대행)", founded=1973, owner="기업(포스코)", color="#ff5a5a",
-       rank=9, p=38, w=11, d=12, l=15, gf=37, ga=51, pts=45, xg=46.5, poss=48.9, pay=120.0, paySrc="est-rem", payNote="공개 총액 잔여액 배분 추정", att=None),
-  dict(id="GIM", ko="김천상무", short="김천", en="Gimcheon Sangmu", city="김천", stadium="김천종합운동장", cap=25000, manager="주승진", founded=2021, owner="군경(국군체육부대)", color="#e8e36b",
-       rank=10, p=38, w=8, d=20, l=10, gf=41, ga=45, pts=44, xg=43.2, poss=55.9, pay=None, paySrc="na", payNote="국군체육부대 소속으로 연봉 공개 대상 제외", att=2167, attSrc="pub", note="연고 협약 종료로 순위와 무관하게 강등"),
+       rank=7, p=38, w=14, d=12, l=12, gf=45, ga=40, pts=54, xg=44.52, poss=46.81, xg90=1.04, pay=113.3, paySrc="official-2025", payNote="2025 연봉 총액 113.3억원(연맹 공식 공지)", att=5009, attSrc="official"),
+  dict(id="ANY", ko="FC안양", short="안양", en="FC Anyang", city="안양", stadium="안양종합운동장", cap=15234, manager="류병훈", founded=2013, owner="시민구단", color="#c9a6ff",
+       rank=8, p=38, w=13, d=14, l=11, gf=45, ga=51, pts=53, xg=37.57, poss=45.84, xg90=0.87, pay=70.9, paySrc="official-2025", payNote="2025 연봉 총액 70.9억원(연맹 공식 공지)", att=6941, attSrc="official"),
+  dict(id="POH", ko="포항스틸러스", short="포항", en="Pohang Steelers", city="포항", stadium="포항스틸야드", cap=15546, manager="김성재(대행)", founded=1973, owner="기업(포스코)", color="#ff5a5a",
+       rank=9, p=38, w=11, d=12, l=15, gf=37, ga=51, pts=45, xg=40.65, poss=49.16, xg90=0.96, pay=95.9, paySrc="official-2025", payNote="2025 연봉 총액 95.9억원(연맹 공식 공지)", att=7076, attSrc="official"),
+  dict(id="GIM", ko="김천상무", short="김천", en="Gimcheon Sangmu", city="김천", stadium="김천종합운동장", cap=11000, manager="주승진", founded=2021, owner="군경(국군체육부대)", color="#e8e36b",
+       rank=10, p=38, w=8, d=20, l=10, gf=41, ga=45, pts=44, xg=45.42, poss=55.75, xg90=1.07, pay=None, paySrc="na", payNote="국군체육부대 소속으로 연봉 공개 대상 제외", att=1993, attSrc="official", note="연고 협약 종료로 순위와 무관하게 강등"),
   dict(id="BUC", ko="부천FC1995", short="부천", en="Bucheon FC 1995", city="부천", stadium="부천종합운동장", cap=34456, manager="이영민", founded=2007, owner="시민구단", color="#ff6fae",
-       rank=11, p=38, w=7, d=12, l=19, gf=38, ga=60, pts=33, xg=35.5, poss=38.7, pay=37.5, paySrc="pub", payNote="2025 K리그2 시즌 연봉 총액 37억5182만원(연맹 공개)", att=None),
+       rank=11, p=38, w=7, d=12, l=19, gf=38, ga=60, pts=33, xg=33.12, poss=39.85, xg90=0.77, pay=37.5, paySrc="official-2025", payNote="2025 K리그2 시즌 연봉 총액 37.5억원(연맹 공식 공지)", att=6274, attSrc="official"),
   dict(id="GWJ", ko="광주FC", short="광주", en="Gwangju FC", city="광주", stadium="광주월드컵경기장", cap=40245, manager="이정규", founded=2010, owner="시민구단", color="#ffd23d",
-       rank=12, p=38, w=5, d=14, l=19, gf=40, ga=76, pts=29, xg=39.7, poss=46.2, pay=74.0, paySrc="est-rem", payNote="공개 총액 잔여액 배분 추정", att=None, note="최하위, 승강 플레이오프"),
+       rank=12, p=38, w=5, d=14, l=19, gf=40, ga=76, pts=29, xg=37.27, poss=48.46, xg90=0.88, pay=73.8, paySrc="official-2025", payNote="2025 연봉 총액 73.8억원(연맹 공식 공지)", att=3268, attSrc="official", note="최하위, 승강 플레이오프"),
 ]
 
 PLAYERS = {
