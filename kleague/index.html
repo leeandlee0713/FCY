@@ -6,79 +6,45 @@
 <title>K리그 컬러스</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Cpath d='M19 13h9v15.5L41 13h11L37.5 30 53 51H42L31 35.5 28 39v12h-9z' fill='%23f3f1ea'/%3E%3C/svg%3E">
 <meta name="description" content="K리그1·K리그2 팀과 선수 분석, 데이터별 순위, 스카우팅용 유사 선수 검색, 원화 선수가치(PV)를 한곳에서 봅니다.">
+<meta name="theme-color" content="#f6f5f1">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<div class="shell">
-  <aside class="side" id="side">
-    <a class="brand" href="#/">
-      <span class="brand-mark" aria-hidden="true"><span>K</span></span>
+<a class="skip" href="#view">본문으로 건너뛰기</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#/" aria-label="K리그 컬러스 홈">
+      <span class="brand-mark" aria-hidden="true">K</span>
       <b>K리그 컬러스</b>
     </a>
     <nav class="nav" id="nav" aria-label="주 메뉴">
-      <div class="nav-group" data-sec="home" style="--nc:var(--c1)">
-        <a class="nav-item" href="#/"><i data-i="home"></i>홈</a>
-      </div>
-      <div class="nav-group" data-sec="k1" style="--nc:var(--c3)">
-        <button class="nav-item" type="button"><i data-i="shield"></i>K리그1<i class="chev" data-i="chev"></i></button>
-        <div class="sub">
-          <a href="#/k1/teams" data-sub="teams">팀 분석</a>
-          <a href="#/k1/players" data-sub="players">선수 분석</a>
-        </div>
-      </div>
-      <div class="nav-group" data-sec="k2" style="--nc:var(--c6)">
-        <button class="nav-item" type="button"><i data-i="shield2"></i>K리그2<i class="chev" data-i="chev"></i></button>
-        <div class="sub">
-          <a href="#/k2/teams" data-sub="teams">팀 분석</a>
-          <a href="#/k2/players" data-sub="players">선수 분석</a>
-        </div>
-      </div>
-      <div class="nav-group" data-sec="scout" style="--nc:var(--c8)">
-        <button class="nav-item" type="button"><i data-i="target"></i>스카우팅<i class="chev" data-i="chev"></i></button>
-        <div class="sub">
-          <a href="#/scout/search" data-sub="search">일반검색</a>
-          <a href="#/scout/rank" data-sub="rank">데이터별 순위</a>
-          <a href="#/scout/filter" data-sub="filter">데이터 필터링</a>
-          <a href="#/scout/compare" data-sub="compare">특정선수 기반 비교</a>
-        </div>
-      </div>
-      <div class="nav-group" data-sec="value" style="--nc:var(--c9)">
-        <a class="nav-item" href="#/value"><i data-i="won"></i>선수가치</a>
-      </div>
-      <div class="nav-group" data-sec="insight" style="--nc:var(--c5)">
-        <a class="nav-item" href="#/insight"><i data-i="spark"></i>분석<span class="pill wip nav-pill">준비중</span></a>
-      </div>
+      <a href="#/" data-sec="home">홈</a>
+      <a href="#/k1/teams" data-sec="k1">K리그1</a>
+      <a href="#/k2/teams" data-sec="k2">K리그2</a>
+      <a href="#/scout/search" data-sec="scout">스카우팅</a>
+      <a href="#/value" data-sec="value">선수가치</a>
+      <a href="#/insight" data-sec="insight">분석</a>
     </nav>
-    <div class="side-foot">
-      <div class="legend-box">
-        <div class="rb"></div>
-        <span class="src-key"><span class="dot pub"></span>공개 기록</span>
-        <span class="src-key"><span class="dot est"></span>모델 추정</span>
-        <a class="src-link" href="#/sources">데이터 출처 보기</a>
-      </div>
-    </div>
-  </aside>
-  <div class="main">
-    <header class="top">
-      <button class="menu" id="menu" aria-label="메뉴 열기"><i data-i="menu"></i></button>
-      <label class="search">
-        <i data-i="search"></i>
-        <input id="q" type="search" placeholder="선수·팀 검색" autocomplete="off">
-        <kbd>/</kbd>
-        <div class="search-pop" id="search-pop" hidden></div>
-      </label>
-      <div class="top-right">
-        <span class="season"><span class="live"></span>2026 시즌 종료 · 12월 8일 기준</span>
-      </div>
-    </header>
-    <main id="view" class="view"></main>
+    <label class="search">
+      <i data-i="search"></i>
+      <input id="q" type="search" placeholder="선수·팀 검색" autocomplete="off" aria-label="선수·팀 검색">
+      <kbd>/</kbd>
+      <div class="search-pop" id="search-pop" hidden></div>
+    </label>
   </div>
-</div>
+  <nav class="subnav" id="subnav" aria-label="하위 메뉴" hidden></nav>
+</header>
+<main id="view" class="view" tabindex="-1"></main>
+<footer class="foot">
+  <div class="foot-in">
+    <span class="src-key"><span class="dot pub"></span>공개 기록</span>
+    <span class="src-key"><span class="dot est"></span>모델 추정</span>
+    <span class="t3">2026 시즌 종료 · 12월 8일 기준</span>
+    <a class="src-link" href="#/sources">데이터 출처와 표기 규칙</a>
+  </div>
+</footer>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 </body>
