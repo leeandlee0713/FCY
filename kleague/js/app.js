@@ -236,7 +236,7 @@ function scatter({ pts, w = 720, hgt = 340, xl, yl, xf = v => v, yf = v => v, fi
     const o = pts.find(q => q.id === p.link);
     return o ? `<line x1="${X(p.x)}" y1="${Y(p.y)}" x2="${X(o.x)}" y2="${Y(o.y)}" stroke="${p.c}" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="3 4"/>` : "";
   }).join("");
-  const dots = pts.slice().sort((a, b) => (a.id === sel || a.id === cmp) - (b.id === sel || b.id === cmp) || b.dim - a.dim).map(p => `<g class="pt map-pt" data-href="${p.href || ""}">
+  const dots = pts.slice().sort((a, b) => !!a.ring - !!b.ring || !!b.dim - !!a.dim).map(p => `<g class="pt map-pt" data-href="${p.href || ""}">
       ${p.ring ? `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${(p.r || 6) + 6}" fill="none" stroke="${p.c}" stroke-opacity=".6"/>` : ""}
       <circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${p.r || 6}" fill="${p.c}" fill-opacity="${p.dim ? .35 : .95}" stroke="rgba(255,255,255,0.38)" stroke-width="1.2"/>
       <text class="lbl" x="${X(p.x) + (p.r || 6) + 5}" y="${Y(p.y) + 4}" fill-opacity="${p.dim ? .5 : 1}">${esc(p.label || "")}</text></g>`).join("");
