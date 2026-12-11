@@ -640,8 +640,6 @@ a.stat:hover .arrow { color: var(--sc); }
 .k-track button { height: 36px; padding: 0 16px; font-size: 14px; }
 .k-track button b { font-weight: 700; margin-left: 4px; }
 .k-track button.on { background: var(--pc); color: #000; box-shadow: var(--glow); }
-.k-buyer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
-.k-buyer .chip { height: 30px; font-size: 12.5px; }
 .k-filters .fpanel select { width: 100%; }
 .k-slider { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
 .k-slider b { color: var(--pc); }
