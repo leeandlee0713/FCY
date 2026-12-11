@@ -229,10 +229,10 @@ function radar(axes, series, size = 340) {
 }
 function legend(items) { return `<div class="legend">${items.map(([c, l]) => `<span><i class="sw" style="--c:${c}"></i>${esc(l)}</span>`).join("")}</div>`; }
 // 2차원 좌표: 표준화 후 주성분 2개 (거듭제곱법)
-function pca2(rows) {
+function pca2(rows, std = true) {
   const n = rows.length, m = rows[0].length;
   const mu = Array(m).fill(0).map((_, j) => rows.reduce((s, r) => s + r[j], 0) / n);
-  const sd = mu.map((u, j) => Math.sqrt(rows.reduce((s, r) => s + (r[j] - u) ** 2, 0) / n) || 1);
+  const sd = mu.map((u, j) => std ? Math.sqrt(rows.reduce((s, r) => s + (r[j] - u) ** 2, 0) / n) || 1 : 1);
   const Z = rows.map(r => r.map((v, j) => (v - mu[j]) / sd[j]));
   const cov = Array(m).fill(0).map((_, a) => Array(m).fill(0).map((_, b) => Z.reduce((s, r) => s + r[a] * r[b], 0) / n));
   const comps = [];
@@ -359,32 +359,53 @@ function lowerTable(list) {
 }
 
 // ------------------------------------------------------------ TEAM FEATURES · 유사 게임모델
-const TF_ALL = [
-  ["ppg", "경기당 승점", t => t.ppg, "res"], ["gf", "경기당 득점", t => t.gf / t.p, "res"], ["ga", "경기당 실점", t => -t.ga / t.p, "res"],
-  ["xg", "경기당 xG", t => t.xg / t.p, "res"], ["poss", "점유율", t => t.poss, "sty"], ["ppda", "압박 강도", t => -t.style.ppda, "sty"],
-  ["tilt", "공격지역 패스 비중", t => t.style.tilt, "sty"], ["direct", "롱패스 비중", t => t.style.direct, "sty"], ["high", "라인 높이", t => t.style.high, "sty"],
-  ["cross", "경기당 크로스", t => t.style.cross, "sty"], ["press", "경기당 볼 탈취", t => t.style.press, "sty"],
-  ["shots", "경기당 슈팅", t => t.style.shots, "sty"], ["box", "박스 안 슈팅 비중", t => t.style.box, "sty"],
-  ["age", "젊은 스쿼드", t => -t.avgAge, "sq"], ["u23", "U23 비중", t => t.u23Share * 100, "sq"], ["for", "외국인 수", t => t.foreign, "sq"],
-  ["pv", "스쿼드 PV", t => Math.log(Math.max(t.squadPv, 1)), "sq"],
+// 게임모델 지표 18개(kleague/tools/build_data.py GM_DEF와 같은 순서). 5개 국면마다 가중치 합이 1이 되도록 나눠
+// 지표가 많은 국면이 지도를 독차지하지 않게 한다. 결과(득실·승점)와 스쿼드 지표는 넣지 않는다.
+const GM_MOM = { build: "빌드업", prog: "전진", route: "공격 루트", def: "수비", shape: "구조" };
+const GM_F = [ // 키, 이름, 국면, 단위, 소수
+  ["pass", "경기당 패스 시도", "build", "회", 0], ["acc", "패스 성공률", "build", "%", 1],
+  ["gklong", "골키퍼 롱패스 비중", "build", "%", 1], ["back", "후방(GK·CB) 패스 비중", "build", "%", 1],
+  ["long", "롱패스 비중", "prog", "%", 1], ["fwd", "전방 패스 비중", "prog", "%", 1], ["tilt", "공격지역 패스 비중", "prog", "%", 1],
+  ["shotpass", "패스 100회당 슈팅", "prog", "", 2], ["aerial", "공중 경합 비중", "prog", "%", 1],
+  ["crossdep", "공격지역 패스 대비 크로스", "route", "%", 1], ["wide", "측면(풀백·윙어) 키패스 비중", "route", "%", 1],
+  ["drib", "패스 100회당 드리블", "route", "", 2], ["box", "박스 안 슈팅 비중", "route", "%", 1],
+  ["intens", "수비 행동(상대 점유 50% 환산)", "def", "회", 1], ["deep", "걷어내기·블록 비중", "def", "%", 1], ["height", "전방 수비 가담 지수", "def", "", 1],
+  ["cbm", "센터백 출전 비중", "shape", "%", 1], ["stm", "스트라이커 출전 비중", "shape", "%", 1],
 ];
-const TF = { k1: TF_ALL, k2: TF_ALL };
-const RADAR_ALL = [["gf", "득점력"], ["xg", "xG"], ["poss", "점유율"], ["press", "볼 탈취"], ["tilt", "공격지역 패스"], ["direct", "롱패스"], ["cross", "크로스"], ["ga", "수비"]];
+const GM_W = GM_F.map(f => 1 / GM_F.filter(g => g[2] === f[2]).length);
+const GM_CACHE = {};
+function gmSpace(lg) {
+  if (GM_CACHE[lg.key]) return GM_CACHE[lg.key];
+  const n = lg.teams.length;
+  const stat = GM_F.map(([k]) => { const v = lg.teams.map(t => t.gm[k]); const mu = v.reduce((a, b) => a + b) / n;
+    return [mu, Math.sqrt(v.reduce((a, b) => a + (b - mu) ** 2, 0) / n) || 1]; });
+  const z = {}, x = {};
+  lg.teams.forEach(t => {
+    z[t.id] = GM_F.map(([k], j) => Math.max(-2.5, Math.min(2.5, (t.gm[k] - stat[j][0]) / stat[j][1])));
+    x[t.id] = z[t.id].map((v, j) => v * Math.sqrt(GM_W[j]));
+  });
+  return (GM_CACHE[lg.key] = { z, x });
+}
+const gmZ = (lg, t, k) => gmSpace(lg).z[t.id][GM_F.findIndex(f => f[0] === k)];
+// 원형 다이어그램 축: 국면 지수(여러 지표의 z 평균) 또는 단일 지표
+const RADAR_ALL = [
+  ["build", "짧은 빌드업", ["pass", "acc", "-gklong"]], ["prog", "직선 전진", ["long", "fwd", "tilt", "shotpass"]],
+  ["crossdep", "크로스", ["crossdep"]], ["wide", "측면 창출", ["wide"]], ["drib", "드리블", ["drib"]], ["box", "박스 안 슈팅", ["box"]],
+  ["defi", "수비 강도", ["intens", "-deep"]], ["height", "전방 수비 가담", ["height"]],
+];
 const RADAR = { k1: RADAR_ALL, k2: RADAR_ALL };
-const MAPF_ALL = ["poss", "ppda", "tilt", "direct", "cross", "press", "shots", "box", "gf", "ga"];
-const MAPF = { k1: MAPF_ALL, k2: MAPF_ALL };
+const radarVal = (lg, t, ks) => ks.reduce((s, k) => s + (k[0] === "-" ? -gmZ(lg, t, k.slice(1)) : gmZ(lg, t, k)), 0) / ks.length;
 function teamPctl(lg, t, key) {
-  const f = TF[lg.key].find(x => x[0] === key)[2];
-  const vals = lg.teams.map(f).sort((a, b) => a - b), v = f(t);
+  const ks = RADAR_ALL.find(a => a[0] === key)[2];
+  const vals = lg.teams.map(x => radarVal(lg, x, ks)).sort((a, b) => a - b), v = radarVal(lg, t, ks);
   return Math.round(vals.indexOf(v) / Math.max(vals.length - 1, 1) * 100);
 }
-function similarTeams(lg, t0, w = { res: 1, sty: 1.5, sq: .5 }) {
-  const fs = TF[lg.key];
-  const st = fs.map(([, , f]) => { const v = lg.teams.map(f); const mu = v.reduce((a, b) => a + b) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - mu) ** 2, 0) / v.length) || 1; });
+// 유사도: 18개 지표 전체 공간(지도 두 축만이 아니라)에서의 가중 거리. 국면 5개 평균 제곱거리 d로 100·exp(−d/2).
+function similarTeams(lg, t0) {
+  const X = gmSpace(lg).x, nm = Object.keys(GM_MOM).length;
   return lg.teams.filter(t => t.id !== t0.id).map(t => {
-    let d = 0, ws = 0;
-    fs.forEach(([, , f, g], i) => { const wk = w[g] ?? 1; d += wk * ((f(t) - f(t0)) / st[i]) ** 2; ws += wk; });
-    return { t, s: 100 * Math.exp(-0.5 * d / Math.max(ws, 1)) };
+    const d = X[t.id].reduce((s, v, j) => s + (v - X[t0.id][j]) ** 2, 0) / nm;
+    return { t, s: 100 * Math.exp(-0.5 * d) };
   }).sort((a, b) => b.s - a.s);
 }
 const T_RANK_ALL = [
@@ -393,7 +414,7 @@ const T_RANK_ALL = [
   ["pay", "인건비", t => t.pay, 1], ["ptsPer10", "인건비 10억원당 승점", t => t.ptsPer10, 2], ["avgAge", "평균 나이(낮은 순)", t => -t.avgAge, 1],
   ["u23Share", "U23 출전 비중", t => t.u23Share * 100, 0], ["shots", "경기당 슈팅", t => t.style.shots, 1], ["cross", "경기당 크로스", t => t.style.cross, 1],
   ["direct", "롱패스 비중", t => t.style.direct * 100, 1], ["tilt", "공격지역 패스 비중", t => t.style.tilt, 1], ["press", "경기당 볼 탈취", t => t.style.press, 1],
-  ["ppda", "압박 강도(PPDA 낮은 순)", t => -t.style.ppda, 1],
+  ...["gklong", "fwd", "crossdep", "wide", "intens", "height"].map(k => { const f = GM_F.find(x => x[0] === k); return [`gm-${k}`, f[1], t => t.gm[k], f[4] || 1]; }),
 ];
 const T_RANK = { k1: T_RANK_ALL, k2: T_RANK_ALL };
 const TSTATE = { k1: { rank: "pts", sel: null }, k2: { rank: "pts", sel: null } };
@@ -401,7 +422,7 @@ const TSTATE = { k1: { rank: "pts", sel: null }, k2: { rank: "pts", sel: null } 
 function viewTeams(view, lg, tab, id) {
   const base = `#/${lg.key}/teams`;
   view.innerHTML = pageHead(view, lg.key, `${lg.name} · 팀 분석`, tab === "rank" ? "데이터별 팀 순위" : tab === "map" ? "유사 게임모델 지도" : `${lg.name} ${lg.teams.length}개 구단`,
-    tab === "map" ? "전술 지표를 두 축으로 압축한 좌표입니다. 가까이 있을수록 비슷한 방식으로 경기합니다." : "") +
+    tab === "map" ? "빌드업·전진·공격 루트·수비·구조 5개 국면의 게임모델 지표 18개를 두 축으로 압축한 좌표입니다. 가까이 있을수록 비슷한 방식으로 경기합니다." : "") +
     tabs([["list", "팀 목록", base], ["rank", "데이터별 팀 순위", `${base}/rank`], ["map", "원형 다이어그램 · 유사 게임모델", `${base}/map`]], tab) +
     `<div id="tv"></div>`;
   const box = $("#tv", view);
@@ -446,13 +467,18 @@ function teamRank(box, lg) {
   draw();
 }
 
+// 국면별 게임모델 태그(빌드 단계 build_data.py gm_profile이 리그 안 z점수 ±0.5 기준으로 붙인다)
+function gmProfile(t, u) {
+  const row = (x, m) => { const g = x.gmTags.find(y => y.m === m); return `<b style="font-weight:500">${esc(g.v)}</b>${g.s ? `<small class="meta" style="display:block">${esc(g.s)}</small>` : ""}`; };
+  return `<table class="tbl"><tbody>${Object.entries(GM_MOM).map(([m, l]) => `<tr><td class="t2" style="width:84px">${l}</td><td>${row(t, m)}</td>${u ? `<td>${row(u, m)}</td>` : ""}</tr>`).join("")}</tbody></table>`;
+}
 function teamMap(box, lg, id) {
   const S = TSTATE[lg.key];
   if (id && T[id]) S.sel = id;
   if (!S.sel || !lg.teams.find(t => t.id === S.sel)) S.sel = lg.teams[0].id;
   const t0 = T[S.sel];
-  const fs = TF[lg.key].filter(f => MAPF[lg.key].includes(f[0]));
-  const pc = pca2(lg.teams.map(t => fs.map(f => f[2](t))));
+  const fs = GM_F, sp = gmSpace(lg);
+  const pc = pca2(lg.teams.map(t => sp.x[t.id]), false);
   const sims = similarTeams(lg, t0);
   const near = sims.slice(0, 3).map(s => s.t.id);
   const top = sims[0].t;
@@ -468,7 +494,7 @@ function teamMap(box, lg, id) {
       <div class="card-h"><h2>게임모델 좌표</h2><label class="field" style="margin-left:auto;flex-direction:row;align-items:center;gap:8px"><span>기준 팀</span>
         <select id="tm-s">${lg.teams.map(t => `<option value="${t.id}" ${t.id === t0.id ? "selected" : ""}>${esc(t.ko)}</option>`).join("")}</select></label></div>
       ${scatter({ pts, w: 760, hgt: 460, axes: false })}
-      <p class="note" style="margin-top:8px">가로축 ${esc(axisName(loads[0]))} (설명력 ${Math.round(pc.ev[0] * 100)}%), 세로축 ${esc(axisName(loads[1]))} (설명력 ${Math.round(pc.ev[1] * 100)}%). 점선은 ${esc(t0.short)}와 가장 닮은 세 팀입니다. 점을 누르면 기준 팀이 바뀝니다.</p>
+      <p class="note" style="margin-top:8px">가로축 ${esc(axisName(loads[0]))} (설명력 ${Math.round(pc.ev[0] * 100)}%), 세로축 ${esc(axisName(loads[1]))} (설명력 ${Math.round(pc.ev[1] * 100)}%). 두 축이 게임모델 지표 18개 차이의 ${Math.round((pc.ev[0] + pc.ev[1]) * 100)}%를 설명합니다. 점선은 ${esc(t0.short)}와 가장 닮은 세 팀이며, 유사도는 지도 두 축이 아니라 18개 지표 전체로 계산합니다. 점을 누르면 기준 팀이 바뀝니다.</p>
     </div>
     <div class="card">
       <div class="card-h"><h2>${esc(t0.short)}와 닮은 팀</h2><span class="meta">유사도 0~100</span></div>
@@ -478,14 +504,15 @@ function teamMap(box, lg, id) {
   </section>
   <section class="grid g-2" style="margin-top:16px">
     <div class="card">
-      <div class="card-h"><h2>원형 다이어그램</h2><span class="meta">리그 안 백분위</span></div>
+      <div class="card-h"><h2>원형 다이어그램</h2><span class="meta">게임모델 축 · 리그 안 백분위</span></div>
       ${radar(axes.map(a => a[1]), [{ c: t0.color, v: axes.map(a => teamPctl(lg, t0, a[0])) }, { c: top.color, v: axes.map(a => teamPctl(lg, top, a[0])) }])}
       ${legend([[t0.color, t0.short], [top.color, `${top.short} (가장 닮은 팀)`]])}
     </div>
     <div class="card">
-      <div class="card-h"><h2>지표 비교</h2><span class="meta">${esc(t0.short)} · ${esc(top.short)}</span></div>
-      <table class="tbl"><thead><tr><th>지표</th><th class="r">${esc(t0.short)}</th><th class="r">${esc(top.short)}</th></tr></thead><tbody>
-      ${TF[lg.key].map(([k, l, f]) => `<tr><td>${esc(l)}</td><td class="r num">${fmt.n(Math.abs(k === "pv" ? t0.squadPv : f(t0)), ["for", "pv"].includes(k) ? 0 : 2)}</td><td class="r num">${fmt.n(Math.abs(k === "pv" ? top.squadPv : f(top)), ["for", "pv"].includes(k) ? 0 : 2)}</td></tr>`).join("")}
+      <div class="card-h"><h2>게임모델 비교</h2><span class="meta">${esc(t0.short)} · ${esc(top.short)}</span></div>
+      ${gmProfile(t0, top)}
+      <table class="tbl" style="margin-top:14px"><thead><tr><th>국면 · 지표</th><th class="r">${esc(t0.short)}</th><th class="r">${esc(top.short)}</th></tr></thead><tbody>
+      ${GM_F.map(([k, l, m, u, d], i) => `${i === 0 || GM_F[i - 1][2] !== m ? `<tr><td colspan="3" class="meta" style="padding-top:12px">${GM_MOM[m]}</td></tr>` : ""}<tr><td>${esc(l)}</td><td class="r num">${fmt.n(t0.gm[k], d)}${u}</td><td class="r num">${fmt.n(top.gm[k], d)}${u}</td></tr>`).join("")}
       </tbody></table>
     </div>
   </section>`;
@@ -511,19 +538,16 @@ function viewTeam(view, lg, id) {
   const roster = ALL.filter(p => p.team === id).sort((a, b) => b.min - a.min);
   const st = t.style;
   const k2 = lg.key === "k2";
-  const sv = (x, key) => key === "poss" ? x.poss : key === "xg" ? x.xg : x.style[key];
-  // [라벨, 키, 단위, 낮을수록 좋음, 추정 여부, 소수 자릿수, 표시 배율]
+  const sv = (x, key) => key === "poss" ? x.poss : key === "xg" ? x.xg : x.gm[key];
+  // [라벨, 키, 단위, 낮을수록 좋음, 추정 여부, 소수 자릿수, 표시 배율, 국면]
   const styleRows = [
-    ["점유율", "poss", "%", false, k2, 1, 1], ["xG", "xg", "", false, k2, 1, 1],
-    ["경기당 슈팅", "shots", "", false, false, 1, 1], ["박스 안 슈팅 비중", "box", "%", false, false, 1, 1],
-    ["경기당 크로스", "cross", "", false, false, 1, 1], ["롱패스 비중", "direct", "%", false, false, 1, 100],
-    ["공격지역 패스 비중", "tilt", "%", false, false, 1, 1], ["경기당 볼 탈취", "press", "", false, false, 1, 1],
-    ["PPDA(압박 강도)", "ppda", "", true, true, 1, 1], ["평균 수비 라인 높이", "high", "m", false, true, 1, 1],
-  ].map(([l, key, u, inv, est, d, mul]) => {
+    ["점유율", "poss", "%", false, k2, 1, 1, ""], ["xG", "xg", "", false, k2, 1, 1, ""],
+    ...GM_F.map(([key, l, m, u, d]) => [l, key, u, false, k2 && key === "intens", d, 1, m]),
+  ].map(([l, key, u, inv, est, d, mul, m]) => {
     const vals = lg.teams.map(x => sv(x, key)), v = sv(t, key);
     const lo = Math.min(...vals), hi = Math.max(...vals);
     const rank = vals.slice().sort((a, b) => inv ? a - b : b - a).indexOf(v) + 1;
-    return { l, u, est, d, v: v * mul, frac: hi > lo ? (inv ? hi - v : v - lo) / (hi - lo) : .5, rank };
+    return { l, u, est, d, m, v: v * mul, frac: hi > lo ? (inv ? hi - v : v - lo) / (hi - lo) : .5, rank };
   });
   view.innerHTML = head + `
   <section class="grid g-stats">
@@ -537,10 +561,12 @@ function viewTeam(view, lg, id) {
     <div class="card">
       <div class="card-h"><h2>게임 모델 · ${esc(t.model)}</h2><span class="meta">${t.form} · ${esc(t.manager)}</span></div>
       <p class="prose">${esc(t.modelText)}</p>
-      <h3 class="group-h" style="--c:${t.color};margin-top:22px">데이터로 본 팀 전술</h3>
-      <div class="pct-list">${styleRows.map((r, i) => `<div class="pct-row"><span class="lab">${dot(r.est)}${esc(r.l)}</span>${bar(0.08 + r.frac * 0.92, 1, r.rank <= 3 ? ACC : r.rank > lg.teams.length - 3 ? "var(--n-pink)" : "rgba(255,255,255,.42)")}
+      <h3 class="group-h" style="--c:${t.color};margin-top:22px">데이터로 본 게임모델</h3>
+      ${gmProfile(t)}
+      <h3 class="group-h" style="--c:${t.color};margin-top:22px">국면별 세부 지표</h3>
+      <div class="pct-list">${styleRows.map((r, i) => `${r.m && (i === 0 || styleRows[i - 1].m !== r.m) ? `<div class="meta" style="margin:10px 0 2px">${GM_MOM[r.m]}</div>` : ""}<div class="pct-row"><span class="lab">${dot(r.est)}${esc(r.l)}</span>${bar(0.08 + r.frac * 0.92, 1, r.rank <= 3 ? ACC : r.rank > lg.teams.length - 3 ? "var(--n-pink)" : "rgba(255,255,255,.42)")}
           <span class="v">${fmt.n(r.v, r.d)}${r.u}</span><span class="p">${r.rank}위</span></div>`).join("")}</div>
-      <p class="note" style="margin-top:12px">${k2 ? "슈팅·크로스·패스·볼 탈취는 K리그 데이터 포털 선수 기록 합계(90분 이상 출전 선수). 점유율은 경기당 패스 시도로, xG는 슈팅 위치로 추정했습니다." : "점유율·xG는 FotMob 공개값, 슈팅·크로스·패스·볼 탈취는 K리그 데이터 포털 선수 기록 합계입니다."} PPDA와 라인 높이는 모델 추정값입니다. 막대는 ${lg.name} 안 최저~최고 구간입니다.</p>
+      <p class="note" style="margin-top:12px">${k2 ? "점유율은 경기당 패스 시도로, xG는 슈팅 위치로 추정했습니다(수비 행동 환산에도 추정 점유율 사용)." : "점유율·xG는 FotMob 공개값입니다."} 게임모델 지표 18개는 K리그1·2 모든 구단에 같은 공식(K리그 데이터 포털 선수 기록 합계, 90분 이상 출전)으로 계산했습니다. 순위는 값이 큰 순서이며 좋고 나쁨이 아니라 성향을 뜻합니다. 막대는 ${lg.name} 안 최저~최고 구간입니다.</p>
     </div>
     ${radarCard}
   </section>

@@ -641,38 +641,122 @@ def form_of(tid, roster):
         return "4-3-3"
     return "4-4-2"
 
-STYLE_KO = {"poss": ("점유", "볼 소유"), "direct": ("롱볼", "직선적 전개"), "cross": ("크로스", "측면 크로스"),
-            "tilt": ("공격지역 패스", "전방 점유"), "press": ("볼 획득", "적극적 볼 탈취"), "shots": ("슈팅", "슈팅 생산"),
-            "box": ("박스 안 슈팅", "박스 침투")}
-
 def josa(word, a, b):
     """받침 있으면 a, 없으면 b (과/와, 이/가, 은/는)."""
     c = word[-1]
     has = 0xAC00 <= ord(c) <= 0xD7A3 and (ord(c) - 0xAC00) % 28 != 0
     return word + (a if has else b)
 
-def auto_model(t, lgteams):
-    """K리그2: 포털 팀 합계를 리그 안 z점수로 바꿔 두드러진 성향 두 개로 게임 모델을 이름 짓는다."""
-    def z(key):
-        v = [x["_sty"][key] for x in lgteams]
-        mu = sum(v) / len(v); sd = (sum((a - mu) ** 2 for a in v) / len(v)) ** .5 or 1
-        return (t["_sty"][key] - mu) / sd
-    zs = sorted(((z(k), k) for k in STYLE_KO), reverse=True)
-    a, b = zs[0][1], zs[1][1]
-    low = zs[-1][1]
-    name = f"{josa(STYLE_KO[a][1], '과', '와')} {STYLE_KO[b][0]}" if zs[1][0] > 0.4 else f"{STYLE_KO[a][1]} 중심"
-    st = t["_sty"]
-    text = (f"경기당 패스 {st['pass']:.0f}회(추정 점유율 {t['poss']}%), 롱패스 비중 {st['direct'] * 100:.0f}%, "
-            f"크로스 {st['cross']:.1f}회, 슈팅 {st['shots']:.1f}회(박스 안 {st['box'] * 100:.0f}%)를 기록했다. "
-            f"리그 평균과 비교하면 {josa(STYLE_KO[a][1], '이', '가')} 가장 두드러지고 {josa(STYLE_KO[low][1], '은', '는')} 가장 약하다. "
-            f"{t['rank']}위로 {t['gf']}득점 {t['ga']}실점.")
-    return name, text
-
 for tid, t in teams.items():
     s_ = TS[tid]; g = t["p"]
     t["_sty"] = {"pass": s_["pa"] / g, "poss": t["poss"], "direct": s_["lpa"] / max(s_["pa"], 1),
                  "cross": s_["cra"] / g, "tilt": s_["ftp"] / max(s_["ps"], 1), "press": (s_["rec"] + s_["tks"] + s_["int"]) / g,
                  "shots": s_["sh"] / g, "box": s_["pash"] / max(s_["sh"], 1)}
+
+# ---------------------------------------------------------------- 게임모델 지표 (2026-12 개편)
+# 근거: Fernandez-Navarro 외(2016) 공격·수비 스타일 요인분석(패스·점유·볼 회수 지표를 비율로 정규화),
+# Opta 플레이 스타일(직선성·빌드업·하이 턴오버), StatsBomb 팀 스타일 모델(상대 점유로 수비 지표 보정, 공·수 균등 가중).
+# 모든 지표는 K리그 데이터 포털 선수 기록 합계에서 같은 방식으로 계산해 K리그1·2 전 구단에 똑같이 적용한다.
+# 팀 전력(득점·실점·승점)과 스쿼드 지표는 '어떻게 경기하는가'가 아니므로 넣지 않는다.
+GM_DEF = [  # 키, 국면, 설명
+    ("pass", "build", "경기당 패스 시도"), ("acc", "build", "패스 성공률"),
+    ("gklong", "build", "골키퍼 롱패스 비중"), ("back", "build", "후방(GK·CB) 패스 비중"),
+    ("long", "prog", "롱패스 비중"), ("fwd", "prog", "전방 패스 비중"), ("tilt", "prog", "공격지역 패스 비중"),
+    ("shotpass", "prog", "패스 100회당 슈팅"), ("aerial", "prog", "공중 경합 비중"),
+    ("crossdep", "route", "공격지역 패스 대비 크로스"), ("wide", "route", "측면(풀백·윙어) 키패스 비중"),
+    ("drib", "route", "패스 100회당 드리블"), ("box", "route", "박스 안 슈팅 비중"),
+    ("intens", "def", "수비 행동(상대 점유 50% 환산)"), ("deep", "def", "걷어내기·블록 비중"), ("height", "def", "전방 수비 가담 지수"),
+    ("cbm", "shape", "센터백 출전 비중"), ("stm", "shape", "스트라이커 출전 비중"),
+]
+GM_DEFR = {"GK", "CB", "FB"}
+
+def gm_of(tid):
+    t = teams[tid]; g = t["p"]
+    R = [p for p in players if p["team"] == tid and "_po" in p]
+    S = lambda k, roles=None: sum(p["_po"][k] for p in R if roles is None or p["role"] in roles)
+    pa, ps = S("pa"), S("ps")
+    act = lambda p: p["_po"]["tka"] + p["_po"]["int"] + p["_po"]["cut"]
+    da = sum(act(p) for p in R)
+    out = [p for p in R if p["role"] != "GK"]
+    m_out = sum(p["min"] for p in out)
+    nd = [p for p in out if p["role"] not in GM_DEFR]
+    # 전방 수비 가담: 수비수 아닌 선수의 분당 수비 행동 ÷ 필드 선수 전체의 분당 수비 행동 × 100 (포메이션 영향 제거)
+    height = (sum(act(p) for p in nd) / max(sum(p["min"] for p in nd), 1)) / (sum(act(p) for p in out) / m_out) * 100
+    return {
+        "pass": r1(pa / g), "acc": r1(ps / pa * 100),
+        "gklong": r1(S("lpa", {"GK"}) / max(S("pa", {"GK"}), 1) * 100), "back": r1(S("pa", {"GK", "CB"}) / pa * 100),
+        "long": r1(S("lpa") / pa * 100), "fwd": r1(S("fwd") / ps * 100), "tilt": r1(S("ftp") / ps * 100),
+        "shotpass": r2(S("sh") / pa * 100), "aerial": r1(S("aea") / max(S("aea") + S("gda"), 1) * 100),
+        "crossdep": r1(S("cra") / max(S("ftp"), 1) * 100), "wide": r1(S("kp", {"FB", "W"}) / max(S("kp"), 1) * 100),
+        "drib": r2(S("dra") / pa * 100), "box": r1(S("pash") / max(S("sh"), 1) * 100),
+        # PPDA처럼 상대가 공을 가진 시간으로 나눠 '볼을 덜 가진 팀이 수비를 더 많이 하는' 효과를 지운다
+        "intens": r1(da / g * 50 / (100 - t["poss"])),
+        "deep": r1((S("clr") + S("blk")) / max(S("clr") + S("blk") + da, 1) * 100), "height": r1(height),
+        "cbm": r1(sum(p["min"] for p in out if p["role"] == "CB") / m_out * 100),
+        "stm": r1(sum(p["min"] for p in out if p["role"] == "ST") / m_out * 100),
+    }
+
+for t in teams.values():
+    t["_gm"] = gm_of(t["id"])
+for lg, lst in LG_T.items():
+    for k, _, _ in GM_DEF:
+        v = [x["_gm"][k] for x in lst]
+        mu = sum(v) / len(v); sd = (sum((a - mu) ** 2 for a in v) / len(v)) ** .5 or 1
+        for x in lst:
+            x.setdefault("_gz", {})[k] = clamp((x["_gm"][k] - mu) / sd, -2.5, 2.5)
+
+def gm_profile(t):
+    """국면별 z점수로 게임모델을 문장 단위 태그로 정리한다. 기준: 리그 평균에서 ±0.5 표준편차."""
+    z = t["_gz"]
+    avg = lambda *ks: sum((-z[k[1:]] if k[0] == "-" else z[k]) for k in ks) / len(ks)
+    tags = []
+    b = avg("pass", "acc", "-gklong")
+    tags.append(("build", "짧은 패스 빌드업" if b > .5 else "롱킥 위주 빌드업" if b < -.5 else "혼합형 빌드업",
+                 "골키퍼부터 짧게 연결" if z["gklong"] < -.5 else "골키퍼가 길게 차는 편" if z["gklong"] > .5 else "골키퍼 배급은 리그 평균"))
+    pr = avg("long", "fwd", "tilt", "shotpass")
+    tags.append(("prog", "빠른 직선 전진" if pr > .5 else "점진적 순환 전진" if pr < -.5 else "균형 잡힌 전진",
+                 "공중 경합이 많음" if z["aerial"] > .5 else "지상 경합 위주" if z["aerial"] < -.5 else ""))
+    routes = sorted([(z["crossdep"], "크로스 루트"), (z["wide"], "측면 창출"), (-z["wide"], "중앙 창출"),
+                     (z["drib"], "드리블 돌파"), (z["box"], "박스 안 마무리"), (-z["box"], "중거리 슈팅")], reverse=True)
+    rt = [n for v, n in routes if v > .5][:2]
+    tags.append(("route", " · ".join(rt) if rt else "특정 루트에 치우치지 않음", ""))
+    d = avg("intens", "-deep")
+    tags.append(("def", "적극적 볼 탈취" if d > .5 else "낮은 블록 · 걷어내기" if d < -.5 else "중간 강도 수비",
+                 "전방부터 수비 가담" if z["height"] > .5 else "수비 라인 중심 수비" if z["height"] < -.5 else ""))
+    back3 = t["form"].startswith("3")
+    tags.append(("shape", f"{t['form']} · {'스리백' if back3 else '포백'}",
+                 " · ".join(x for x in ("센터백 기용 많음" if z["cbm"] > .8 and not back3 else "",
+                                        "투톱 성향" if z["stm"] > .5 else "원톱·제로톱 성향" if z["stm"] < -.5 else "") if x)))
+    return [{"m": m, "v": v, "s": s} for m, v, s in tags]
+
+GM_NAME = {"짧은 패스 빌드업": "점유", "롱킥 위주 빌드업": "롱볼", "빠른 직선 전진": "직선 전개", "점진적 순환 전진": "순환 점유",
+           "크로스 루트": "크로스", "측면 창출": "측면 공략", "중앙 창출": "중앙 공략", "드리블 돌파": "드리블 돌파",
+           "박스 안 마무리": "박스 침투", "중거리 슈팅": "중거리", "적극적 볼 탈취": "볼 탈취", "낮은 블록 · 걷어내기": "낮은 블록"}
+
+def auto_model(t, lgteams):
+    """K리그2: 게임모델 태그에서 두드러진 성향 두 개로 이름을 짓고, 같은 지표로 설명을 만든다."""
+    tags = {x["m"]: x for x in gm_profile(t)}
+    z = t["_gz"]
+    cand = []
+    for m in ("build", "prog", "def"):
+        if tags[m]["v"] in GM_NAME:
+            k = {"build": ("pass", "acc", "-gklong"), "prog": ("long", "fwd", "tilt", "shotpass"), "def": ("intens", "-deep")}[m]
+            cand.append((abs(sum((-z[q[1:]] if q[0] == "-" else z[q]) for q in k) / len(k)), GM_NAME[tags[m]["v"]]))
+    for part in tags["route"]["v"].split(" · "):
+        if part in GM_NAME:
+            key = {"크로스 루트": "crossdep", "측면 창출": "wide", "중앙 창출": "wide", "드리블 돌파": "drib", "박스 안 마무리": "box", "중거리 슈팅": "box"}[part]
+            cand.append((abs(z[key]), GM_NAME[part]))
+    cand.sort(reverse=True)
+    names = [n for _, n in cand][:2]
+    name = (f"{josa(names[0], '과', '와')} {names[1]}" if len(names) == 2 else f"{names[0]} 중심" if names else "균형형")
+    gm = t["_gm"]
+    text = (f"{t['form']}. 경기당 패스 {gm['pass']:.0f}회(성공률 {gm['acc']:.0f}%), 롱패스 비중 {gm['long']:.0f}%, "
+            f"골키퍼 롱패스 비중 {gm['gklong']:.0f}%로 {tags['build']['v']}에 가깝다. "
+            f"전진 방식은 {tags['prog']['v']}(전방 패스 {gm['fwd']:.0f}%, 공격지역 패스 {gm['tilt']:.0f}%), "
+            f"공격 루트는 {tags['route']['v']}(크로스 {gm['crossdep']:.0f}%, 측면 키패스 {gm['wide']:.0f}%). "
+            f"수비는 {tags['def']['v']}(상대 점유 50% 환산 수비 행동 {gm['intens']:.0f}회). "
+            f"{t['rank']}위로 {t['gf']}득점 {t['ga']}실점.")
+    return name, text
 
 team_out = []
 for tid, t in teams.items():
@@ -702,18 +786,13 @@ for tid, t in teams.items():
             xi.append({"slot": slot, "pid": cand["id"]})
     key = sorted(roster, key=lambda p: -(p["q"] - 6.5) * p["min"])[:3]
     prospects = sorted([p for p in roster if p["age"] < 24.5 and p["min"] >= 300], key=lambda p: -p["pv"])[:4]
-    poss = t["poss"]
     sty = t["_sty"]
     style = {
         # 포털 실제값
         "direct": r2(sty["direct"]), "cross": r1(sty["cross"]), "tilt": r1(sty["tilt"] * 100),
         "press": r1(sty["press"]), "shots": r1(sty["shots"]), "box": r1(sty["box"] * 100),
-        # 모델 추정
-        "ppda": r1(clamp(14.5 - (poss - 46) * 0.28 - (sty["press"] - 40) * 0.05 + h(tid, "ppda") * 0.5, 7.5, 16)),
-        "high": r1(clamp(38 + (poss - 46) * 0.9 + h(tid, "hl") * 2, 30, 52)),
-        "setp": r1(clamp(24 + h(tid, "sp") * 6 + (5 if tid in ("GWN", "ICN") else 0), 12, 38)),
-        "xga": r1(t["ga"] * (0.92 + h(tid, "xga") * 0.08)),
     }
+    t["form"] = form
     if tid in GAME_MODEL:
         model, model_text = GAME_MODEL[tid]
     else:
@@ -723,7 +802,7 @@ for tid, t in teams.items():
                      "xi": xi, "key": [p["id"] for p in key], "prospects": [p["id"] for p in prospects],
                      "budget": (r1(t["pay"] / (0.6 if "기업" in t["owner"] else 0.55)) if t.get("pay") else None),
                      "ptsPer10": (r2(t["pts"] / t["pay"] * 10) if t.get("pay") else None),
-                     "style": style, "model": model, "modelText": model_text, "n": len(roster)})
+                     "style": style, "gm": t["_gm"], "gmTags": gm_profile(t), "model": model, "modelText": model_text, "n": len(roster)})
 
 def lower(rows, lg):
     return [dict(ko=r[0], en=r[1], rank=r[2], p=r[3], w=r[4], d=r[5], l=r[6], gf=r[7], ga=r[8], pts=r[9], note=r[10], league=lg)
