@@ -710,3 +710,122 @@ a.stat:hover .arrow { color: var(--sc); }
 .gm-map .axt { font: 700 12.5px var(--sans); fill: var(--t1); }
 .gi-ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
 .gi-ctl[hidden] { display: none; }
+/* ------------------------------------------------------------ mobile (휴대폰 최적화)
+   원칙: 본문 15px 이상, 보조 글자 12.5px 이상, 터치 목표 36px 이상,
+   입력칸 16px(iOS 확대 방지), SVG 그래프 글자는 축소 비율을 감안해 키운다. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (max-width: 600px) {
+  body { font-size: 15px; line-height: 1.6; }
+  .top-in { padding: 0 14px; }
+  .view { padding: 20px 14px 48px; }
+  .view > * + * { margin-top: 16px; }
+  .foot-in { padding: 18px 14px 28px; font-size: 13px; }
+
+  /* 제목 · 머리글 */
+  .page-h { gap: 12px; }
+  .page-h > div:first-child { flex: 1 1 100%; }
+  .page-h h1 { font-size: 24px; line-height: 1.25; }
+  .page-h p { font-size: 14.5px; }
+  .page-h .ph-act { flex: 1 1 100%; margin-left: 0; }
+  .page-h .ph-act .btn { flex: 1; justify-content: center; }
+  .sec-h { margin-top: 28px !important; }
+  .sec-h h2 { font-size: 19px; }
+  .card { padding: 16px; }
+  .card-h { margin-bottom: 12px; }
+  .card-h h2 { font-size: 16.5px; }
+  .tbl-wrap { margin: 0 -16px -16px; }
+
+  /* 작은 글자 하한 */
+  .meta, .note, .stat .st-sub, .act .al small, .ins-lede p { font-size: 13px; }
+  .pname small, .tbl th, .tag, .pill, .mcard .mc-score .d, .mcard .mc-bot, .tcard .tc-nums span, .facts .k, .hb-axis { font-size: 12.5px; }
+  .tbl { font-size: 14px; }
+  .tbl td { height: 48px; }
+  .form-badge, .type-tag, .k-rng, .dv-head .meta { font-size: 12.5px; }
+  .tcard .tc-nums b small { font-size: 12px; }
+  .btn.xs { height: 34px; font-size: 13px; padding: 0 10px; }
+
+  /* 터치 목표 */
+  .nav a { padding: 0 10px; font-size: 14.5px; }
+  .subnav { height: 48px; padding: 0 14px; }
+  .subnav a { height: 36px; padding: 0 14px; font-size: 14px; }
+  .tabs a, .tabs button { height: 44px; font-size: 14.5px; }
+  .chip, .fsec .chip { height: 36px; padding: 0 13px; font-size: 13.5px; }
+  .btn { height: 42px; font-size: 14.5px; }
+  .btn.sm { height: 36px; font-size: 13.5px; padding: 0 12px; }
+  .seg button { height: 34px; font-size: 13.5px; }
+  .x-btn { width: 36px; height: 36px; }
+  .qrow, .sim-item, .act { min-height: 52px; }
+
+  /* 입력칸: 16px 미만이면 iOS가 화면을 확대한다 */
+  input, select, .inp, .search input { font-size: 16px; }
+  select, .inp { height: 44px; }
+  .search { height: 42px; }
+  .search-pop { width: 100%; }
+  .search-pop a { padding: 12px; font-size: 15px; }
+  input[type=range] { height: 28px; }
+
+  /* KPI */
+  .stat { padding: 16px 14px 16px; }
+  .stat::before { left: 14px; right: 14px; }
+  .stat .lbl { font-size: 13px; }
+  .stat .fig { font-size: 26px; margin: 8px 0 6px; }
+  .stat .fig small { font-size: 13px; }
+
+  /* 지표 막대: 이름을 위 한 줄에 두고 막대·값·순위를 아래 줄에 */
+  .pct-row { grid-template-columns: 1fr 64px 40px; grid-template-areas: "lab lab lab" "bar v p"; gap: 2px 10px; font-size: 14px; }
+  .pct-row .lab { grid-area: lab; }
+  .pct-row > .bar { grid-area: bar; }
+  .pct-row .v { grid-area: v; }
+  .pct-row .p { grid-area: p; }
+  .pct-list { gap: 12px; }
+  .wf-row { grid-template-columns: 1fr 56px; grid-template-areas: "l l" "bar v"; gap: 4px 10px; }
+  .wf-row > :first-child { grid-area: l; }
+  .wf-row > .bar { grid-area: bar; }
+  .wf-row .v { grid-area: v; }
+
+  /* 선수 · 비교 */
+  .ph { gap: 14px; }
+  .ph h2 { font-size: 24px; }
+  .pv-fig { font-size: 44px; }
+  .facts .v { font-size: 17px; }
+  .cmp-row { grid-template-columns: 1fr 96px 1fr; font-size: 13px; gap: 8px; }
+  .cmp-head { gap: 10px; }
+  .wts { grid-template-columns: 1fr 1fr; gap: 14px; }
+  .sel-row { grid-template-columns: 1fr; }
+
+  /* SVG 그래프: 화면 폭에 맞춰 줄어드는 만큼 글자를 키운다 */
+  .radar text { font-size: 15px; }
+  .chart text { font-size: 15px; }
+  .chart .lbl, .map-pt text { font-size: 16px; }
+  .legend { font-size: 13.5px; gap: 10px 14px; }
+  .gm-map .lbl { font-size: 15.5px; } .gm-map .map-pt.sel .lbl, .gm-map .map-pt.cmp .lbl { font-size: 16.5px; }
+  .gm-map .axl { font-size: 14.5px; } .gm-map .badge text { font-size: 14px; } .gm-map .quad { font-size: 14px; }
+
+  /* 베스트 일레븐 */
+  .pitch-wrap .pl { width: 76px; gap: 2px; }
+  .pitch-wrap .pl .dotp { width: 28px; height: 28px; font-size: 11.5px; }
+  .pitch-wrap .pl b { font-size: 12.5px; }
+  .pitch-wrap .pl small { font-size: 11px; }
+
+  /* 팀 카드 · 하이라이트 */
+  .tcard { padding: 14px 16px; }
+  .tcard .tc-nums b { font-size: 17px; }
+  .mcard .mc-score .s { font-size: 22px; }
+
+  /* 분석 */
+  .story { padding: 24px 0; }
+  .story h2 { font-size: 21px; }
+  .story .big-n { font-size: 38px; }
+  .hb-row { font-size: 14px; grid-template-columns: 64px minmax(0, 1fr) 56px; }
+  .hb-axis { grid-template-columns: 64px minmax(0, 1fr) 56px; }
+  .ins-lede h3 { font-size: 16px; }
+  .prose { font-size: 15px; line-height: 1.7; }
+  .formula { font-size: 12px; }
+}
+@media (max-width: 360px) {
+  .page-h h1 { font-size: 22px; }
+  .stat .fig { font-size: 23px; }
+  .g-stats { grid-template-columns: 1fr; }
+  .g-stats .stat + .stat { border-left: 0; border-top: 1px solid var(--line); }
+  .nav a { padding: 0 8px; font-size: 14px; }
+}
