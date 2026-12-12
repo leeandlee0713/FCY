@@ -277,7 +277,9 @@ body[data-sec="insight"]{--pc:#b095ff}
   .view .controls select,.pair-select input{min-height:44px;height:auto;padding-block:8px}
   .view .controls select{font-size:15px}
   .view .controls .inp{font-size:16px;height:auto;padding-block:8px}
-  .view .controls:has(#s-mode){grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr))}
-  .view .controls .field:has(#s-mode){grid-column:1/-1}
+}
+.standings:not(.wide) th:first-child{white-space:nowrap;width:3em}
+.standings:not(.wide) th:nth-child(2){white-space:nowrap}
+@media(max-width:370px){
   .view .controls:has(#s-mode) .field:has(#f-league){grid-column:1/-1}
 }
