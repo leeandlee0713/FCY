@@ -338,10 +338,11 @@ function route() {
   } else if (sec === "value") {
     sub = parts[1] === "pv" ? "pv" : parts[1]==="kpv"?"kpv":"market";
     (sub === "pv" ? valuePv : sub==="kpv"?viewKpv:viewMarket)(view);
-  } else (routes[sec] || routes.home)(view, parts[1]);
+  } else (routes[sec] || routes.home)(view, parts[1], parts.slice(2));
   const cur = routes[sec] || sec === "k1" || sec === "k2" || sec === "scout" ? sec : "home";
   const navSec = cur === "k1" || cur === "k2" || cur === "insight" ? "stats" : cur;
   document.body.dataset.sec = cur === "home" && sec === "sources" ? "sources" : cur;
+  $("#data-date").textContent=cur==="insight"?"2026 시즌 리뷰 · 12.12 승강전까지":"2026 시즌 · 12.11 기준 · 12.12 연맹 대조";
   $$("#nav [data-sec]").forEach(a => a.classList.toggle("on", a.dataset.sec === navSec));
   NAV.cur = cur; NAV.sub = sub; NAV.closed = false; NAV.peek = false;
   drawSubnav();
@@ -1054,7 +1055,7 @@ function viewTeam(view, lg, id) {
     <div class="lead">${summary}</div>
     <div class="team-highlights">${proofs([["볼 점유율",fmt.n(t.poss,1)+"%"],[support[0],fmt.n(t.gm[support[1]],1)+(support[1]==="drib"?"회":"%")],["시즌 np-xG",fmt.n(t.xg,2)]])}
     <p class="meta">포털 기록 · ${po?"PO 포함 ":""}${t.xgP}경기 · ${tip("xg","np-xG")}는 PK 제외 기대득점</p></div>
-    <div class="links">${jumpButton("lineup","베스트 11")}${jumpButton("tactics","팀 모델")}<a class="btn sm" href="#/${lg.key}/teams/map/${id}">닮은 팀 비교</a>${jumpButton("squad","선수단")}${jumpButton("club-info","구단 정보")}</div>
+    <div class="links">${jumpButton("lineup","베스트 11")}${jumpButton("tactics","팀 모델")}<a class="btn sm" href="#/${lg.key}/teams/map/${id}">닮은 팀 비교</a>${jumpButton("squad","선수단")}${jumpButton("club-info","구단 정보")}<a class="btn sm" href="#/insight/fan/team/${lg.key}/${id}">내 팀 리뷰 →</a></div>
   </section>
   <div class="team-columns">
     <section class="card" id="squad"><div class="card-h"><h2 data-qa="roster-heading">선수단</h2>
@@ -2097,7 +2098,7 @@ routes.sources=view=>{
     <p>PV는 기존 2026 시즌 계약 추정과 승점 가격을 사용하고 KPV는 별도의 잔여 계약 1.5년 가정을 씁니다. 모델 계산용 원본은 보존해 정규 기록과 범위가 다를 수 있습니다. 실제 이적료와 계약 조건은 확인할 수 없습니다.</p>
     <p><a href="#/value/pv?method=1">PV 계산 근거</a> · <a href="#/value/kpv?method=1">KPV 계산 근거와 출처</a></p></section>`;
 };
-routes.insight=view=>{
+function previousStories(){
   const share=ts=>fmt.n(100*ts.reduce((a,t)=>a+t.u23Share,0)/ts.length,1);
   const scored=season.filter(p=>p.league==="K1"&&p.regular);
   const goals=rows=>rows.reduce((a,p)=>a+p.regular.g,0);
@@ -2113,11 +2114,9 @@ routes.insight=view=>{
     ["외국인 득점",`K1 선수 득점 ${goals(scored)}골 중 외국 국적 선수 ${foreign}골`,"정규 기록이 확인된 선수 득점의 합계를 분모로 삼았습니다. 구단 득점 총계와 차이가 날 수 있습니다. 국적 미확인은 외국인 득점에 넣지 않았습니다.","scout/filter?lg=K1&nat=abroad&metric=g&min=0","현 소속 외국인 득점 기록"],
     ["나이와 가치","연령대별 평균 PV","900분 이상 출전하고 생년월일이 확인된 현역 리그 기록을 비교했습니다. 모델 자체가 나이에 따라 성장과 이적 가능성을 다르게 평가합니다. 실제 시장 거래의 평균과는 구분해 보세요.","value/pv","PV와 계산 근거",facts(ageBands)]
   ];
-  view.innerHTML=pageHead(view,"","","숫자로 읽는 2026 K리그","다섯 가지 주제로 시즌을 돌아봅니다.")+
-    `<nav class="links">${stories.map(([name],i)=>jumpButton("article-"+i,name)).join("")}</nav>`+
-    stories.map(([label,title,body,link,text,rows=""],i)=>`<article id="article-${i}" class="card story"><span class="meta">0${i+1}　${label}</span><h2>${title}</h2><p>${body}</p>${rows}<a class="more" href="#/${link}">${text} →</a></article>`).join("");
-};
-
+  return stories.map(([label,title,body,link,text,rows=""],i)=>`<article id="article-${i}" class="card story"><span class="meta">0${i+1}　${label}</span><h2>${title}</h2><p>${body}</p>${rows}<a class="more" href="#/${link}">${text} →</a></article>`).join("");
+}
+routes.insight=(view,tab,path)=>window.KLReview({view,tab,path,T,LG,kits,season,esc,tHref,pHref,theme,fmt,jumpButton,previousStories});
 
 function searchInit() {
   const q = $("#q"), pop = $("#search-pop");

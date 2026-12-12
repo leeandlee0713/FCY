@@ -9,7 +9,8 @@
 - `#/k1/team/SEO`는 요약과 구단별 선수단을 먼저 표시한다. 전술 18개, 경기 방식, 구단 재정, 추정과 통계 두 가지 베스트 11은 같은 화면에서 확인한다.
 - `#/k2/players/rank?metric=a`는 정규리그 도움 순위다. `#/k1/player/ULS-lee-dong-gyeong`은 정규 기록, 구단 구간, PO 출전분, 전체 지표와 백분위, 가치 계산을 구분한다.
 - `#/scout/filter`는 백분위로 후보를 좁힌다. `#/scout/compare/ULS-lee-dong-gyeong?mode=style&b=SEO-jeong-seung-won`처럼 기준 선수, 직접 비교 선수, 모드, 후보 조건, 가중치는 주소로 공유한다. 펼침과 스크롤은 방문 기록으로 복원한다.
-- `#/value`는 이적료 추정, `#/value/kpv`는 조건별 시뮬레이션, `#/value/pv`는 구단 보유가치다. `#/insight`는 다섯 가지 시즌 분석, `#/sources`는 자료 출처와 계산 근거를 담는다.
+- `#/value`는 이적료 추정, `#/value/kpv`는 조건별 시뮬레이션, `#/value/pv`는 구단 보유가치다. `#/sources`는 자료 출처와 계산 근거를 담는다.
+- `#/insight`와 `#/insight/tsg/k2`에서 각 리그의 전술 보고서를 읽는다. K리그 컬러스가 TSG의 분석 관점을 참고해 쓴 독립 리뷰다. `#/insight/fan`은 전체 리뷰와 이전의 다섯 가지 분석을 담고, `#/insight/fan/team`에서 리그와 팀을 고른다. 예시는 `#/insight/fan/team/k1/SEO`다.
 
 ## 시즌 데이터 갱신
 
@@ -18,6 +19,8 @@
 ```bash
 python3 kleague/tools/build_data.py
 python3 kleague/tools/kpv/fit.py
+python3 kleague/tools/build_reviews.py
+node kleague/tools/test_reviews.cjs
 node kleague/tools/test_analysis.cjs
 node --check kleague/js/app.js
 node --check kleague/js/records.js
@@ -104,3 +107,11 @@ K리그1·2 29개 구단 모두에 같은 공식을 쓰려고, 지표는 전부 
 ## 레이아웃 검증
 
 검정 바탕과 섹션별 강조색, Pretendard Variable을 유지한다. 공통 스타일은 `css/app.css`, 시즌별 배치와 모바일 표는 `css/season.css`, 등급·팀 컬러·분석 화면은 `css/analysis.css`에 있다. 디자인을 수정하면 320·360·390·768·1024·1440px 및 웹폰트 차단 조건에서 순위표·선수단·비교 점수·KPV 금액과 키보드 접근을 확인한다. 공개 경로는 `/FCY/kleague/`다. 앱과 데이터의 버전을 함께 변경한다.
+
+## 2026 시즌 리뷰
+
+- `tools/portal/results_2026.csv`는 [경기센터](https://www.kleague.com/match.do?year=2026&leagueId=1&gameId=135&meetSeq=1&startTabNum=1)의 일자·라운드·홈·원정·관중과 해당 화면의 `api/ddf/match/matchInfo.do`에 표시되는 득점 사실을 저장한다. 대회 번호 1의 1~228번과 2의 1~272번만 순위표와 비교한다. 2의 273~275번은 K리그2 준PO·PO, 3의 1~2번은 승강 PO다. 12월 12일 [승강 2차전](https://www.kleague.com/match.do?year=2026&leagueId=3&gameId=2&meetSeq=3&startTabNum=1)까지 포함했다.
+- `goals`는 경기센터 사건을 전·후반, 분, 초, 사건 번호 순으로 정렬한 뒤 득점과 자책골을 추린 값이다. `H2.47s:선수명`은 홈에 기록된 후반 47분 교체 선수의 골이다. H와 A는 득점이 올라간 편, 1~4는 전반·후반·연장 전반·연장 후반, 마침표 다음은 해당 반의 경과 분이다. `o`는 자책골로 득점이 올라가는 쪽과 선수가 뛴 쪽이 다르다. `s`는 교체로 들어온 뒤 넣은 골이다. 경과 분을 단순 합산하면 전반 추가시간이 후반 첫 골과 뒤섞이므로 구간 번호를 유지한다. `highlight`는 경기센터에서 경기일과 양 팀이 일치하는 하이라이트의 유튜브 ID다. 확인하지 못한 칸은 비워 뒀다.
+- `tools/build_reviews.py`가 같은 경기의 선발 기록과 결합하고 29개 팀의 승점, 경기 수, 승무패, 득실을 확인한다. `js/review-stats.js`가 15분 단위 득실, 선제골 전적과 특정 시점 이후 승점 변화를 계산한다. `tools/test_reviews.cjs`로 다시 확인한다.
+- `js/review-clubs.js` 원고는 구단별 대표 경기, `tools/lineups.py`의 연맹 프리뷰와 팀별 집계를 함께 읽고 작성했다. `js/review.js`의 도식은 전술 설명용 가상 장면이다. 분석에 쓴 연맹 경기평과 실제 골 장면은 별도 링크로 표시한다. 기사와 집계에서 시즌 고유의 문장을 구분해 새 시즌에는 새 원고와 테스트 표본을 준비한다.
+- 2026년 12월 13일 두 팬 게시판의 직접 열람은 접근 제한이 있어 네이버 공개 검색의 제목·요약과 목록으로 관심사를 확인했다. [FM코리아의 승강 대진](https://www.fmkorea.com/10611038375), [극장골과 순위](https://www.fmkorea.com/6274221264), [추꾸의 정규리그 관중](https://www.chuggu.net/football_k/101550456), [추꾸 국내축구](https://www.chuggu.net/football_k)의 시즌 리뷰 행사를 주제 선정에 참고했다. 팬 글의 수치나 댓글의 평가는 집계에 사용하지 않았다.

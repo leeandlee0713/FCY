@@ -195,18 +195,21 @@ const inline={
 const pattern=new RegExp(Object.keys(inline).sort((a,b)=>b.length-a.length).join("|"),"g");
 // Only annotate text nodes, never interpolate page or user text as HTML.
 function enrich(root){
-  const elements=root.querySelectorAll(".prose, .story h2, .story p, .formula, .kv dt, .kv dd, .k-m-foot span, .fold-body h2, .k-m-tracks .t3, .k-m-rng, .spotlight .lead, #tactics h3, .gm-prof b, .gm-prof small, .explain");
+  const review=root.querySelector(".review");
+  const dictionary=review?{...inline,...window.KLReviewWords}:inline;
+  const matcher=review?new RegExp(Object.keys(dictionary).sort((a,b)=>b.length-a.length).join("|"),"g"):pattern;
+  const elements=review?[review]:root.querySelectorAll(".prose, .story h2, .story p, .formula, .kv dt, .kv dd, .k-m-foot span, .fold-body h2, .k-m-tracks .t3, .k-m-rng, .spotlight .lead, #tactics h3, .gm-prof b, .gm-prof small, .explain");
   for(const el of elements){
     const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),nodes=[];
     while(walk.nextNode())nodes.push(walk.currentNode);
     for(const node of nodes){
-      if(node.parentElement.closest("button,a,summary,label,select,[role=button],.term"))continue;
+      if(node.parentElement.closest("button,a,summary,label,select,svg,[role=button],.term"))continue;
       const str=node.nodeValue;
       const fragment=document.createDocumentFragment();
       let start=0;
-      for(const {index,0:label} of str.matchAll(pattern)){
+      for(const {index,0:label} of str.matchAll(matcher)){
         const button=document.createElement("button");
-        button.type="button";button.className="term inline-term";button.dataset.help=inline[label];
+        button.type="button";button.className="term inline-term";button.dataset.help=dictionary[label];
         button.textContent=label;button.setAttribute("aria-expanded","false");
         fragment.append(str.slice(start,index),button);
         start=index+label.length;
