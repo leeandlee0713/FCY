@@ -34,6 +34,10 @@ def attach(players, today, registry):
         pid = p["id"]
         if pid in separate:
             p["identityReview"] = True
+            p["officialId"] = "20170021" if p["team"]=="YGN" else "20240297"
+            if p["team"]=="YGN":
+                # Different people, despite a legacy same-name combined row.
+                p["left"] = "시즌 중 용인 등록 종료 · 현 소속 미확인"
         if p.get("other"):
             siblings = [p] + [by_id[v["id"]] for v in p["other"]]
             current = [x for x in siblings if (x["team"], x["ko"]) in registry]

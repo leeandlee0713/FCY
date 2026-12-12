@@ -68,7 +68,9 @@ function score(a,b,{mode="style",weights=defaults(a)}={}) {
     const weight=group(a)==="gk"?3/16:3/52;
     dist=dist*(1-weight)+level*weight;
   }
-  return {score:100*Math.exp(-.4*dist),common:changes.length,total,changes:changes.sort((a,b)=>b.gap-a.gap).slice(0,3)};
+  const matches=changes.filter(c=>(c.left||c.right)&&c.gap<=.5)
+    .sort((a,b)=>a.gap-b.gap).slice(0,2);
+  return {matches,score:100*Math.exp(-.4*dist),common:changes.length,total,changes:changes.sort((a,b)=>b.gap-a.gap).slice(0,3)};
 }
 function recommend(a,opts={}) {
   const {mode="style",lg="all",maxAge,maxPv}=opts;

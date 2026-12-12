@@ -723,27 +723,14 @@ for p in players:
 season.attach(players, TODAY, REG)
 
 # ---------------------------------------------------------------- 팀 집계
-FORM = {"SEO": "4-4-2", "DJN": "4-4-2", "ULS": "4-2-3-1", "GWN": "4-4-2", "JBK": "4-3-3", "ICN": "4-4-2",
-        "JEJ": "4-3-3", "ANY": "4-4-2", "POH": "4-2-3-1", "GIM": "4-4-2", "BUC": "3-4-3", "GWJ": "4-4-2"}
-SLOTS = {
- "4-4-2": [("GK", ["GK"]), ("LB", ["FB"]), ("CB", ["CB"]), ("CB", ["CB"]), ("RB", ["FB"]), ("LM", ["W", "AM", "FB"]),
-           ("CM", ["CM", "DM", "AM"]), ("CM", ["DM", "CM"]), ("RM", ["W", "AM"]), ("ST", ["ST", "W"]), ("ST", ["ST", "AM", "W"])],
- "4-2-3-1": [("GK", ["GK"]), ("LB", ["FB"]), ("CB", ["CB"]), ("CB", ["CB"]), ("RB", ["FB"]), ("DM", ["DM", "CM"]),
-           ("DM", ["CM", "DM"]), ("LW", ["W", "AM"]), ("AM", ["AM", "CM", "W"]), ("RW", ["W", "AM"]), ("ST", ["ST"])],
- "4-3-3": [("GK", ["GK"]), ("LB", ["FB"]), ("CB", ["CB"]), ("CB", ["CB"]), ("RB", ["FB"]), ("DM", ["DM", "CM"]),
-           ("CM", ["CM", "AM", "DM"]), ("CM", ["CM", "AM", "DM"]), ("LW", ["W", "AM"]), ("ST", ["ST"]), ("RW", ["W", "AM", "ST"])],
- "3-4-3": [("GK", ["GK"]), ("CB", ["CB"]), ("CB", ["CB"]), ("CB", ["CB", "DM"]), ("LWB", ["FB", "W"]), ("CM", ["DM", "CM"]),
-           ("CM", ["CM", "DM"]), ("RWB", ["FB", "W"]), ("LW", ["W", "AM"]), ("ST", ["ST"]), ("RW", ["W", "AM", "ST"])],
-}
-
 GAME_MODEL = {
  "SEO": ("점유 기반 측면 과부하", "점유율 55.8%와 시즌 np-xG 58.92를 기록했다. 바베츠·로스가 후방 빌드업을 잡고 정승원이 하프스페이스에서 공격을 연결하며, 클리말라가 박스 안에서 마무리한다. 김진수·문선민의 왼쪽 크로스 루트가 빅찬스의 주 공급원이다."),
  "DJN": ("측면 크로스와 다수 스트라이커", "이명재의 왼발(10도움, 크로스 성공 90분당 2.4회)을 축으로 크로스 비중이 높다. 주민규·디오구·정재희 세 명이 8골 이상을 기록해 득점이 한 명에게 쏠리지 않는다. 실점(47)은 상위권 중 가장 많아 수비 전환 속도가 과제."),
  "ULS": ("이동경 중심의 전환 공격", "점유율은 47.5%로 중위권이지만 np-xG는 2위(56.3). 이동경이 키패스 96회로 리그 2위이고, 야고가 90분당 np-xG 0.79로 박스 안 결정력을 책임진다. 실점 56으로 상위 스플릿 중 수비 지표가 가장 약하다."),
  "GWN": ("중앙 블록과 김대원의 세트플레이", "16무로 김천(20무) 다음으로 무승부가 많았다. 수비는 실점 39로 2위권이고, 김대원이 11골 11도움에 키패스 101회(리그 최다)로 공격 대부분을 맡는다. 아부달라가 912분에 8골(90분당 np-xG 0.95)을 넣는 조커 패턴이 뚜렷하다."),
- "JBK": ("고점유 4-3-3과 골키퍼 의존 수비", "점유율 54.3%, 실점 39로 리그 2위 수비. 송범근이 클린시트 14경기, 90분당 실점 0.87로 뒤를 받친다. 시즌 49득점, PK 제외 기대득점 54.1을 기록했다."),
+ "JBK": ("높은 점유율과 송범근의 선방", "점유율 54.3%, 실점 39로 리그 2위 수비. 송범근이 클린시트 14경기, 90분당 실점 0.87로 뒤를 받친다. 시즌 49득점, PK 제외 기대득점 54.1을 기록했다."),
  "ICN": ("무고사 타깃 축구", "승격 첫 시즌에 6위. 무고사가 팀 득점의 1/3을 책임지고(16골), 이주용·이청용의 크로스가 주 공급로다. 점유율 52.9%로 볼을 잡는 축구를 하지만 np-xG(41.8)는 8위."),
- "JEJ": ("낮은 블록과 역습", "점유율 46.8%로 볼을 내주고 실점 40으로 버틴다. 네게바가 득점·찬스 메이킹을 함께 맡는 구조라 의존도가 높다. 셀레스틴·피게이레두의 외국인 센터백 조합이 수비의 축."),
+ "JEJ": ("낮은 블록과 역습", "점유율 46.8%로 볼을 내주고 실점 40으로 버틴다. 네게바가 득점·찬스 메이킹을 함께 맡는 구조라 의존도가 높다. 세레스틴·토비아스의 외국인 센터백 조합이 수비의 축."),
  "ANY": ("마테우스 중심의 공격 전개", "마테우스가 14골 7도움으로 공격 포인트의 절반 가까이를 만든다. 점유율 45.8%의 직선적인 공격과 수비 블록 중심. 실점 51로 하위 스플릿 중 수비가 약하다."),
  "POH": ("기성용 레지스타와 측면 전환", "기성용이 후방에서 롱패스(90분당 성공 4.5회)로 경기를 연다. 시즌 중 이호재가 독일로 떠난 뒤 득점력이 떨어져 37골로 리그 최소 득점권. 황서웅·김호진 등 2005년생 미드필더 기용이 늘었다."),
  "GIM": ("높은 점유의 순환 스쿼드", "병역 복무 선수로 구성돼 시즌 중 전역·입대로 명단이 바뀐다. 점유율 55.8%로 2위지만 20무로 결정력이 부족했다. 연고 협약 종료로 순위와 무관하게 강등."),
@@ -767,17 +754,6 @@ for tid, t in teams.items():
 
 # 점유율·np-xG: K리그1·2 모두 K리그 데이터 포털 공식 팀 기록(raw_k1.py, raw_lower.K2_OFFICIAL)을 쓴다.
 # xg는 플레이오프를 포함한 xgP경기 합계라 팀 간 비교는 xg90(90분당)으로 한다.
-
-def form_of(tid, roster):
-    top = sorted([p for p in roster if p["role"] != "GK"], key=lambda p: -p["min"])[:10]
-    n = {r: sum(1 for p in top if p["role"] == r) for r in ROLE_W}
-    if n["CB"] >= 3:
-        return "3-4-3"
-    if n["AM"] >= 1 and n["ST"] <= 1:
-        return "4-2-3-1"
-    if n["ST"] <= 1 and n["W"] >= 2:
-        return "4-3-3"
-    return "4-4-2"
 
 def josa(word, a, b):
     """받침 있으면 a, 없으면 b (과/와, 이/가, 은/는)."""
@@ -896,6 +872,8 @@ def auto_model(t, lgteams):
             f"{t['rank']}위로 {t['gf']}득점 {t['ga']}실점.")
     return name, text
 
+import lineups
+
 team_out = []
 for tid, t in teams.items():
     lg = t["league"]
@@ -909,23 +887,7 @@ for tid, t in teams.items():
     t["ageSample"] = len(known)
     rated = [p for p in roster if not p.get("identityReview")]
     sq_pv = sum(p["pv"] for p in rated)
-    form = FORM.get(tid) or form_of(tid, roster)
-    used, xi = set(), []
-    for slot, roles in SLOTS[form]:
-        cand = None
-        for rl in roles:
-            pool = [p for p in roster if p["role"] == rl and p["id"] not in used]
-            if pool:
-                c = max(pool, key=lambda p: p["min"])
-                if cand is None or c["min"] > cand["min"] * 1.35:
-                    cand = c
-        if cand is None:   # 해당 역할 선수가 없으면 남은 필드 선수 중 출전시간 최다
-            pool = [p for p in roster if p["id"] not in used and (p["role"] == "GK") == (slot == "GK")]
-            cand = max(pool, key=lambda p: p["min"]) if pool else None
-        if cand:
-            used.add(cand["id"])
-            xi.append({"slot": slot, "pid": cand["id"]})
-    assert len(xi) == len(used) == 11, tid
+    form, xi, estimated, evidence = lineups.build(tid, roster)
     key = sorted(rated, key=lambda p: -(p["q"] - 6.5) * p["min"])[:3]
     prospects = sorted([p for p in rated if p.get("ageYears", 99) <= 24 and p["min"] >= 300], key=lambda p: -p["pv"])[:4]
     sty = t["_sty"]
@@ -941,7 +903,7 @@ for tid, t in teams.items():
         model, model_text = auto_model(t, LG_T[lg])
     team_out.append({**{k: v for k, v in t.items() if not k.startswith("_")}, "form": form, "avgAge": r1(avg_age),
                      "foreign": len(foreign), "u23Share": r2(u23_share), "squadPv": r1(sq_pv),
-                     "xi": xi, "key": [p["id"] for p in key], "prospects": [p["id"] for p in prospects],
+                     "xi": xi, "estimatedXi": estimated, "lineup": evidence, "key": [p["id"] for p in key], "prospects": [p["id"] for p in prospects],
                      "budget": (r1(t["pay"] / (0.6 if "기업" in t["owner"] else 0.55)) if t.get("pay") else None),
                      "style": style, "gm": t["_gm"], "gmTags": gm_profile(t), "model": model, "modelText": model_text, "n": len(roster)})
 
