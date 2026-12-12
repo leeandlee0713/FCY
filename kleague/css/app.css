@@ -13,7 +13,7 @@
   --line-2: rgba(255, 255, 255, .14);
   --t1: #f4f4f6;
   --t2: #a9a9b3;
-  --t3: #74747f;
+  --t3: #90909b;
 
   /* 네온 팔레트 */
   --n-lime: #c6ff1a;
@@ -406,7 +406,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
   .top-in { gap: 0 16px; padding: 0 16px; height: auto; min-height: 56px; flex-wrap: wrap; }
   .brand { height: 56px; }
   .search { width: auto; flex: 1; min-width: 160px; }
-  .nav { order: 3; width: calc(100% + 32px); margin: 0 -16px; padding: 0 4px; height: 44px; border-top: 1px solid var(--line); }
+  .nav { order: 3; width: calc(100% + 28px); margin: 0 -14px; padding: 0 4px; height: 44px; border-top: 1px solid var(--line); }
   .subnav { padding: 0 16px; }
   .view { padding: 24px 16px 56px; }
   .foot-in { padding: 20px 16px 28px; }
@@ -440,7 +440,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
   .sim-item { grid-template-columns: 28px minmax(0, 1fr) 56px; }
   .sim-item .bar { display: none; }
   .qrow { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .qrow > :nth-child(4) { display: none; }
   .cmp-row { grid-template-columns: 1fr 92px 1fr; }
   .wf-row { grid-template-columns: 110px 1fr 52px; }
   .hb-row, .hb-axis { grid-template-columns: 56px minmax(0, 1fr) 52px; }

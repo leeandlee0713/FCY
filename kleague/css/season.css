@@ -1,0 +1,283 @@
+/* 시즌 화면. 표와 비교 행은 이름과 선택한 기록에 먼저 공간을 배정한다. */
+[hidden]{display:none!important}
+body{font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+.view :where(a,button,summary,select,input,[tabindex],details,section){scroll-margin-top:146px}
+.view :focus-visible,.top :focus-visible{outline:2px solid var(--pc);outline-offset:2px}
+.view h1,.view .page-h h1{font-size:28px;line-height:35px;font-weight:780;letter-spacing:-.035em}
+.meta,.more,.note,.tbl th,.field>span{font-size:13px}
+p.meta,.explain,.prose p{line-height:1.65;margin:10px 0}
+.more::after{content:none}
+.more,.context a,.split a,.person-line a:hover b,.data-link:hover,.roster-item:hover b,.pair-names a:hover{color:var(--pc)}
+.more,.context a{display:inline-flex;align-items:center;min-height:28px}
+.btn.sm,.chips .chip{min-height:38px;height:auto}
+details>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;cursor:pointer;font-size:15px;font-weight:650;min-height:42px;line-height:1.45}
+summary::-webkit-details-marker{display:none}
+details>summary:after{content:"＋";color:var(--pc);font-size:18px}
+details[open]>summary:after{content:"−"}
+details:not(.card){border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
+details.reveal{padding-block:10px}
+details.reveal[open]{padding-bottom:20px}
+.reveal h3{font-size:15px;margin-top:24px}
+.reveal .prose,.explain{color:var(--t2);font-size:14px}
+.season-title,.title-pair,.context,.data-link,.roster-item,.tr-groups{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.home-switch,.phone-table{display:none}
+.league-board.k1{--pc:var(--n-cyan)}
+.league-board.k2{--pc:var(--n-pink)}
+.league-board .card-h{margin-bottom:4px}
+.league-board h2{color:var(--pc)}
+.standings,.tr-tbl{font-size:15px;width:100%;border-collapse:collapse}
+.tbl.standings :is(td,th),.tbl.tr-tbl :is(td,th){padding-inline:5px;text-align:right}
+.tbl.standings :is(td,th):nth-child(2),.tbl.tr-tbl :is(td,th):nth-child(2){text-align:left;padding-left:14px}
+.tbl.standings td{height:41px}
+.tbl.standings td.strong{color:var(--pc);font-size:16px}
+.tbl.standings .boundary td{font-size:13px;text-align:center;height:34px;background:var(--subtle);color:var(--t2)}
+.standings a,.tr-tbl a{display:inline-flex;align-items:center;min-height:38px}
+.standings .team-tag{font-weight:650}
+.roundup,.links,.split,.condition{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:16px}
+.roundup{border-top:1px solid var(--line-2);padding-top:12px;font-size:14px;color:var(--t2)}
+.roundup a{padding:6px 0}
+.roundup b{color:var(--t1)}
+.roundup a:hover b{color:var(--pc)}
+.wide-wrap{overflow:auto}
+.wide-wrap :is(td,th):nth-child(2){position:sticky;left:0;background:var(--surface)}
+.tr-groups{flex-wrap:wrap}
+.tr-groups select{max-width:100%}
+.tr-tbl :is(th,td):nth-child(4){width:40%}
+.tr-tbl :is(th,td):last-child{white-space:normal}
+.tr-tbl .rbar:has(span:only-child){min-height:4px}
+.title-pair,.context{flex-wrap:wrap}
+.context{color:var(--t2);font-size:14px;margin-bottom:10px}
+.title-pair strong{color:var(--pc);font-size:24px;font-weight:750}
+.spotlight{padding:24px 28px}
+.spotlight>p{margin-block:8px}
+.lead{font-size:18px;font-weight:620;line-height:1.55;margin:16px 0 10px}
+.performance{margin:18px 0 10px}
+.performance span{font-weight:560;font-size:17px}
+.proofs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(28%,170px),1fr));gap:6px;max-width:780px;margin-block:16px}
+.proofs>div{display:flex;flex-direction:column;justify-content:space-between;border-left:2px solid var(--line-2);padding-left:16px;gap:6px}
+.proofs small,.roster-item small,.person-line small,.data-link small,.candidate small,.pair-names small{font-size:13px;color:var(--t2);line-height:1.5;display:block;font-weight:450}
+.proofs b{font-size:20px}
+.links [data-jump]:first-child{color:var(--pc);border-color:color-mix(in srgb,var(--pc) 45%,transparent)}
+.split a{padding:7px 0;font-size:14px}
+.team-columns,.compare-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.team-aside{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#squad select{margin-left:auto}
+#squad .card-h,.picks .card-h,#c-rows .card-h{align-items:center;justify-content:space-between}
+.roster-item,.data-link,.person-line{border-top:1px solid var(--line);padding:12px 0;font-size:15px}
+.roster-item strong,.person-line strong{white-space:nowrap;font-size:16px}
+.roster-item .meta{margin-left:6px}
+.person-line{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center}
+.person-line:has(>.btn){grid-template-columns:24px minmax(0,1fr) auto auto}
+.person-line .team-tag,.candidate .team-tag{gap:4px}
+.person-line .rank-n{font-size:13px;text-align:center}
+.data-link small,.roster-item small,.person-line small,.candidate small{margin-top:3px}
+.more-list{width:100%;justify-content:center}
+.price{font-size:22px;color:var(--pc);margin-left:auto}
+.measure,.facts-list>div,.compare-row{display:grid;gap:8px;align-items:center;text-align:right;border-bottom:1px solid var(--line);padding:11px 0;font-size:14px}
+.measure{grid-template-columns:minmax(0,1.9fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.7fr)}
+.measure>:first-child,.facts-list dt{text-align:left;color:var(--t2)}
+.measure.header{font-size:13px;color:var(--t2)}
+.percent{background:linear-gradient(to right,var(--ink) var(--level),var(--line-2) var(--level)) left bottom / 100% 3px no-repeat;padding-block:4px}
+.facts-list>div{grid-template-columns:1fr 1.6fr}
+.facts-list dd{margin:0}
+.controls,.weights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(154px,100%),1fr));gap:14px;align-items:end}
+.controls>* , .field,.picker,.condition select,.pair-select>*,.compare-grid>*{min-width:0;max-width:100%}
+.controls .inp,.controls select,.pair-select .inp,.condition select,.condition input{min-height:44px;width:100%;min-width:0}
+.controls .seg{display:flex;align-items:stretch}
+.controls .seg button{flex:1;padding:0 4px;min-height:38px;white-space:nowrap}
+.browse .card-h{margin-top:22px}
+.condition select{flex:1 1 200px}
+.condition input{width:80px}
+.pair-select{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:12px;margin-bottom:18px}
+#swap{height:44px;justify-content:center}
+.picker{position:relative}
+.pick-options{position:absolute;top:100%;background:var(--subtle);z-index:5;max-height:260px;overflow:auto;box-shadow:0 6px 24px #0009;width:100%;padding:6px;border:1px solid var(--line-2)}
+.pick-options button{display:block;color:var(--t1);text-align:left;background:transparent;border:none;width:100%;cursor:pointer;min-height:44px;padding:10px}
+.pick-options button:hover,.pick-options button:focus{background:var(--subtle-2)}
+.weights{margin:10px 0}
+.weights input{display:block;width:100%;accent-color:var(--pc);min-height:32px}
+.weights output{float:right}
+.compare-grid{grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr)}
+.candidate{display:flex;align-items:center;border-top:1px solid var(--line);gap:8px;padding-right:6px}
+.candidate.selected{background:var(--accent-soft);border-radius:6px}
+.candidate button{display:grid;align-items:center;padding:12px 6px;grid-template-columns:22px minmax(0,1fr) auto;flex:1;min-width:0;text-align:left;gap:6px;color:inherit;font-size:15px;border:0;background:none;cursor:pointer}
+.candidate button:hover b,.candidate.selected .sim-score{color:var(--pc)}
+.candidate>a{font-size:13px;color:var(--t2);padding-block:12px}
+.compare-row{grid-template-columns:1fr 1fr 1fr;text-align:center;line-height:1.6}
+.compare-row>span{color:var(--t2);font-size:13px}
+.pair-names a:first-child{color:var(--ser-a)}
+.pair-names a:last-child{color:var(--ser-b)}
+.pair-names b{font-size:18px}
+.value-links{margin-top:0;font-size:14px;gap:8px 24px}
+.value-links b{color:var(--pc)}
+.value-links a{min-height:28px}
+.k-tbl .k-rng,.k-tbl .pill,.k-tbl .pname *,.k-tbl td:nth-child(5){white-space:normal;height:auto}
+.k-tbl .pname *{text-overflow:unset;overflow:visible}
+.k-tbl td:nth-child(5){font-size:13px}
+.k-tbl .k-val{flex-wrap:wrap}
+.k-tbl .k-fig{font-size:17px}
+.k-tbl .k-rng{font-size:13px}
+.k-filters .k-head>*{min-width:0}
+.prose a{text-decoration:underline;text-underline-offset:3px;color:var(--pc)}
+.story h2{margin:8px 0 10px;font-size:22px}
+.story p{max-width:70ch}
+.story .more{margin-top:10px}
+@media(min-width:901px){
+  .all-table summary{display:none}
+  .all-table{border-top:0!important}
+  #c-rows{position:sticky;top:134px}
+  #c-rows:has(details[open]){position:static}
+}
+@media(max-width:1200px){
+  .k-tbl :is(th,td):nth-child(n+3):nth-child(-n+7){display:none}
+  .k-tbl :is(th,td):last-child{width:42%!important;white-space:normal}
+}
+@media(max-width:900px){
+  .both-tables,.team-columns,.compare-grid,.view>.g-2{grid-template-columns:minmax(0,1fr)}
+  .league-board:not(.chosen){display:none}
+  .phone-table{display:block}
+  .home-switch{display:flex;width:100%;margin-top:12px}
+  .home-switch a{flex:1;text-align:center;padding:10px 0;font-size:15px;border-radius:8px;color:var(--t2)}
+  .home-switch a.on{background:var(--subtle-2);color:var(--t1);font-weight:700}
+  #s-list{max-height:332px;overflow:auto}
+  .value-links{gap:4px 16px}
+  .k-filters .fpanel{max-height:none!important}
+}
+@media(max-width:680px){
+  .view{padding:20px 16px 50px}
+  .view>*+*{margin-top:16px}
+  .view h1,.view .page-h h1{font-size:24px;line-height:30px}
+  .card,.spotlight{padding:16px}
+  .view :where(a,button,summary,select,input,[tabindex],details,section){scroll-margin-top:164px}
+  .title-pair strong{font-size:22px}
+  .lead{font-size:16px}
+  .links{gap:8px}
+  .links .btn,.chips .chip{min-height:42px;padding:0 10px}
+  .proofs{margin:14px 0}
+  .proofs>div{padding-left:8px}
+  .proofs b{font-size:17px}
+  .measure{gap:5px;font-size:13px}
+  .person-line,.candidate button{gap:5px}
+  .person-line .btn{padding:0 8px}
+  .person-line strong,.roster-item strong,.candidate .sim-score{font-size:15px}
+  .controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
+  .browse .controls .field:has(#f-q),.browse .controls .field:has(#f-metric){grid-column:1/-1}
+  .pair-select{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .pair-select .picker:last-child{grid-row:2}
+  #swap{grid-column:2;grid-row:1/3;align-self:center}
+  .standings:not(.wide) .extra{display:none}
+  .tbl.standings :is(td,th),.tbl.tr-tbl :is(td,th){padding-inline:3px;font-size:14px}
+  .tbl.standings th,.tbl.tr-tbl th{font-size:13px}
+  .tbl.standings :is(td,th):nth-child(2),.tbl.tr-tbl :is(td,th):nth-child(2){padding-left:6px}
+  .tbl.standings .team-tag{gap:5px}
+  .standings.wide :is(td,th){min-width:56px}
+  .tr-tbl .hide-sm{display:none}
+  .tbl.k-tbl :is(td,th){padding-inline:8px}
+  .k-tbl .k-val{justify-content:end}
+  .k-tbl :is(th,td):last-child{text-align:right}
+  .k-tbl .k-rng,.k-tbl .k-val .t3,.k-tbl .bar{display:none}
+  .k-tbl .pname{min-width:0}
+  .k-tbl .pname small{max-width:34vw}
+  .view .k-track button{padding-inline:6px;font-size:14px;height:auto;min-height:42px}
+  .k-head{flex-wrap:wrap}
+  .view .k-head .inp{width:100%}
+  .k-filters .k-head select{max-width:100%}
+  .nav{justify-content:space-evenly}
+  .top .nav :is(a,button){padding:0 7px;font-size:14px}
+}
+@media(max-width:370px){
+  .view{padding-inline:12px}
+  .card{padding-inline:12px}
+  .k-filters .tbl-wrap{margin-inline:-12px}
+  .controls .field:has(.seg){grid-column:1/-1}
+  .tbl.standings :is(td,th){padding-inline:2px}
+  .candidate>a{font-size:12px}
+  .pair-names b{font-size:16px}
+  .rank-n{min-width:0}
+}
+
+
+/* 긴 근거와 좁은 화면 */
+.sr-only{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+html{scroll-padding-top:0}
+.top .nav a.on:after,.top .subnav a.on,.k-track button.on,.view .chip.on{box-shadow:none}
+body[data-sec="insight"]{--pc:#b095ff}
+.page-h.season-title>div:first-child{flex:0 1 auto}
+.both-tables{align-items:start}
+.view .k-fw,.view .formula{white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:unset}
+.view .k-fw{overflow:visible;font-size:13px}
+.view .k-m-badges .pill{white-space:normal;height:auto;padding:5px 9px}
+.k-m-val,.k-track,.k-m-h{flex-wrap:wrap}
+.k-fs .k-f>*{min-width:0}
+.k-tbl .k-val,.k-tbl td:nth-child(5){line-height:1.4}
+.k-tbl .k-val{gap:3px 8px}
+.k-tbl td{padding-block:9px}
+.k-tbl .k-fig{white-space:nowrap}
+.k-filters .k-tbl .pname{line-height:1.3}
+#k-mkt .chip,.value-links a{white-space:normal}
+.k-head input{flex:1 1 145px}
+.k-head select{flex:1 1 100px}
+.picker input,.field input,.field select{max-width:100%}
+#f-panel .chip,.top .nav a,.top .nav button{min-height:38px}
+#c-rows .more,.story .more{font:inherit;color:var(--pc);background:none;border:none;cursor:pointer}
+.view .card .btn,.view .more{white-space:normal}
+@media(max-width:900px){
+  .top .nav{width:100%;margin:0}
+  .team-columns .lineup .pitch-wrap .pl>b{max-width:68px;white-space:normal;text-align:center;font-size:12px}
+  .spotlight .links:has([data-jump="tactics"]){display:grid;grid-template-columns:1fr 1fr}
+  .spotlight .btn{justify-content:center}
+  .view .k-f{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:6px}
+  .view .k-f>*:nth-child(4){display:none}
+  .view .k-fw{grid-row:2;grid-column:1/-1}
+  .k-filters .k-tbl .pname b{font-size:15px}
+  .view .k-head{gap:8px}
+  .view .k-m .k-m-val{flex-wrap:wrap}
+  .k-modal .kv{display:block}
+  .k-modal .kv dd{margin:4px 0 14px}
+  .view .k-head select,.view .k-head .inp{height:44px}
+}
+@media(max-width:680px){
+  .browse .controls .field:has(#f-metric){grid-column:auto}
+  .controls .field:has(#f-lg)+.field:has(#f-q){grid-column:auto}
+  .controls .field:has(#f-lg):first-child:nth-last-child(3){grid-column:1/-1}
+  .browse .controls:has(#f-nat) .field:has(#f-metric){grid-column:1/-1}
+  .tbl.standings td:not(.boundary td){height:42px}
+  .season-title .more{font-size:13px}
+  .view .k-track{display:flex;width:100%}
+  .view .k-track button{flex:1;white-space:normal;padding:6px}
+  .view .k-tbl tr{height:62px}
+  .view .k-tbl thead tr{height:auto}
+  .view .k-tbl tr>*:last-child{padding-right:14px}
+  .view .k-tbl tr>*:first-child{padding-left:14px}
+  .view .k-tbl td .k-fig{font-size:16px}
+  .view .k-tbl .pname small{margin-top:4px}
+  .view .k-filters .k-head select{width:100%}
+  .spotlight .links:not(:has([data-jump="tactics"])) .btn{flex:1 1 auto}
+  .spotlight .links .btn{min-height:44px}
+  .spotlight .proofs small{font-size:13px}
+  .spotlight .proofs b{font-size:16px}
+  .view .grid.g-3 .stat{padding:14px 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;display:grid;grid-template-columns:1fr auto;align-items:center}
+  .view .grid.g-3 .stat .fig{font-size:22px;grid-row:1/3;grid-column:2}
+  .view .grid.g-3 .stat .st-sub{margin-top:4px}
+  .view .grid.g-3:has(.stat){gap:8px;grid-template-columns:1fr}
+  .view .grid.g-3 .stat .arrow{display:none}
+}
+.skip:not(:focus){transform:translateY(-100%)}
+.standings:not(.wide) th,.standings:not(.wide) td,.standings:not(.wide) .team-tag{white-space:normal}
+.standings:not(.wide) .team-tag{min-width:0;overflow-wrap:anywhere}
+.standings:not(.wide) a{max-width:100%}
+.standings:not(.wide) td:not(:nth-child(2)){word-break:normal}
+#s-mode button,.view .seg-wrap button{white-space:normal;line-height:1.35;height:auto;padding-block:7px}
+.person-line a,.roster-item>div,.candidate button>span,.sim-item .pname{min-width:0}
+.sim-item .pname small,.sim-item .pname b{white-space:normal;overflow:visible;text-overflow:unset}
+@media(max-width:680px){
+  .top .subnav{gap:4px}
+  .top .subnav a{padding-inline:10px}
+  .top .nav,.top .subnav{overflow-x:auto;scrollbar-width:thin}
+  .view .controls select,.pair-select input{min-height:44px;height:auto;padding-block:8px}
+  .view .controls select{font-size:15px}
+  .view .controls .inp{font-size:16px;height:auto;padding-block:8px}
+  .view .controls:has(#s-mode){grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr))}
+  .view .controls .field:has(#s-mode){grid-column:1/-1}
+  .view .controls:has(#s-mode) .field:has(#f-league){grid-column:1/-1}
+}

@@ -6,10 +6,11 @@
 <title>K리그 컬러스</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Cpath d='M19 13h9v15.5L41 13h11L37.5 30 53 51H42L31 35.5 28 39v12h-9z' fill='%23f3f1ea'/%3E%3C/svg%3E">
 <meta name="description" content="K리그1·K리그2 팀과 선수 분석, 데이터별 순위, 스카우팅용 유사 선수 검색, 원화 선수가치(PV)를 한곳에서 봅니다.">
-<meta name="theme-color" content="#f6f5f1">
+<meta name="theme-color" content="#060608">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/app.css?v=20261213a">
+<link rel="stylesheet" href="css/season.css?v=20261213a">
 </head>
 <body>
 <a class="skip" href="#view">본문으로 건너뛰기</a>
@@ -25,12 +26,13 @@
       <a href="#/scout/search" data-sec="scout">스카우팅</a>
       <a href="#/value" data-sec="value">선수가치</a>
     </nav>
-    <label class="search">
+    <div class="search">
       <i data-i="search"></i>
       <input id="q" type="search" placeholder="선수·팀 검색" autocomplete="off" aria-label="선수·팀 검색">
       <kbd>/</kbd>
       <div class="search-pop" id="search-pop" hidden></div>
-    </label>
+      <span class="sr-only" id="q-status" role="status"></span>
+    </div>
   </div>
   <div class="subwrap" id="subwrap"><nav class="subnav" id="subnav" aria-label="하위 메뉴"></nav></div>
 </header>
@@ -39,13 +41,14 @@
   <div class="foot-in">
     <span class="src-key"><span class="dot pub"></span>공개 기록</span>
     <span class="src-key"><span class="dot est"></span>모델 추정</span>
-    <span class="t3">2026 시즌 종료 · 12월 8일 기준</span>
+    <span class="t3">2026 시즌 · 12.11 기준 · 12.12 연맹 대조</span>
     <a class="src-link" href="#/sources">데이터 출처와 표기 규칙</a>
   </div>
 </footer>
-<script src="js/data.js"></script>
-<script src="js/kpv-engine.js"></script>
-<script src="js/kpv-supplement.js"></script>
-<script src="js/app.js"></script>
+<script src="js/data.js?v=20261213a"></script>
+<script src="js/kpv-engine.js?v=20261213a"></script>
+<script src="js/kpv-supplement.js?v=20261213a"></script>
+<script src="js/records.js?v=20261213a"></script>
+<script src="js/app.js?v=20261213a"></script>
 </body>
 </html>
