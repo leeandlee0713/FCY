@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from raw_k1 import TEAMS, PLAYERS
 from raw_lower import K2_TEAMS, K2_PLAYERS, K3_TABLE, K4_TABLE, LOWER_NOTE, K2_OFFICIAL, ATT_LEAGUE
 import portal
+import season
 
 TODAY = date(2026, 12, 11)
 SEASON_MIN = 38 * 90
@@ -79,7 +80,7 @@ ROLE_W = {"GK": 0.85, "CB": 0.9, "FB": 0.85, "DM": 0.95, "CM": 1.0, "AM": 1.1, "
 # 공격·패스·수비·세트피스 지표와 xG는 K리그 데이터 포털 기록에서 계산한 실제값이다(xA 제외).
 # 피지컬·오프더볼은 공개 트래킹 자료가 없어 모델로 추정한다.
 METRICS = [
-    ("xg90", "np-xG", "/90", "att"), ("fin", "결정력(득점÷xG)", "배", "att"), ("xa90", "xA", "/90", "att"),
+    ("xg90", "np-xG", "/90", "att"), ("fin", "PK 제외 득점 ÷ np-xG", "배", "att"), ("xa90", "xA", "/90", "att"),
     ("sh90", "슈팅", "/90", "att"), ("sot90", "유효슈팅", "/90", "att"), ("box90", "PA 안 슈팅", "/90", "att"),
     ("out90", "PA 밖 슈팅", "/90", "att"), ("shBlk90", "슈팅 차단당함", "/90", "att", 1), ("off90", "오프사이드", "/90", "att", 1),
     ("drb90", "드리블 성공", "/90", "att"), ("drbP", "드리블 성공률", "%", "att"),
@@ -147,7 +148,7 @@ REAL_MAP = {"sh": "sh90", "sot": "sot90", "box": "box90", "drb": "drb90", "acp":
             "tkl": "tkl90", "int": "int90", "clr": "clr90", "rec": "rec90"}
 
 # ---------------------------------------------------------------- 공통 파라미터
-LEAGUE_PAY = 1351.9              # 2025 K리그1 11개 구단 연봉 총액(억, 연맹 공식 공지, 상무 제외)
+LEAGUE_PAY = 1351.9              # 2026 K리그1 11개 구단의 2025 연봉 총액(억, 연맹 공식 공지, 상무 제외)
 REPL_PTS = 24                    # 대체 선수만으로 꾸린 팀의 기대 승점(38경기)
 DISC = 0.09                      # 할인율: 무위험 3% + 스포츠 자산 위험 프리미엄 6%
 Q_REPL = 6.55                    # 대체 수준 평점
@@ -265,11 +266,9 @@ for row in K2_TEAMS:
                       rank=rank, p=p_, w=w, d=d, l=l, gf=gf, ga=ga, pts=pts, note=note, league="K2", ppg=pts / p_,
                       pay=pay, paySrc="official-2025" if pay else "na",
                       payNote="2025 연봉 총액(연맹 공식 공지)" if pay else "공개 자료 없음")
-    poss_, xg_, xgp_, xg90_, att_, pay_ = K2_OFFICIAL[tid]
+    poss_, xg_, xgp_, xg90_, att_, _ = K2_OFFICIAL[tid]
     teams[tid].update(poss=poss_, xg=xg_, xgP=xgp_, xg90=xg90_, att=att_, attSrc="official")
-    if pay_ is not None:
-        teams[tid].update(pay=pay_, paySrc="official-2025",
-                          payNote=f"2025 연봉 총액 {pay_}억원(연맹 공식 공지{', 2025 K리그1 소속' if tid in ('SFC', 'DGU') else ''})")
+season.payroll(teams)
 for t in teams.values():
     # 좌석 점유율 = 정규 라운드 평균 관중 ÷ 실좌석
     t["occ"] = r1(t["att"] / t["cap"] * 100) if t.get("att") and t.get("cap") else None
@@ -510,7 +509,7 @@ for p in players:
     x = pick(PXG[lg], p)
     if x:
         p["apps"] = x["apps"]
-        p["real"].update(xg=x["xg"], npg=x["npg"])
+        p["real"].update(xg=x["xg"], npg=x["npg"], xgMinutes=x["min"])
         p["_xg90"] = x["xg90"]
         p["_fin"] = x["npg"] / x["xg"] if x["xg"] >= 1 else None
     ap = pick(PAP[lg], p, "no")
@@ -714,11 +713,14 @@ CALIB = clamp(CALIB_RAW, 0.5, 2.5)
 for p in players:
     r = pv_of(p, CALIB)
     unc = 0.15 + 0.05 * sum(1 for k in ("rt", "min", "age", "apps") if k in p["est"])
+    p["pvAtFloor"] = (r["uv"] + r["ev"]) / 2 + r["op"] < .3
     p["pv"] = r1(r["pv"])
     p["pvLo"] = r1(r["pv"] * (1 - unc))
     p["pvHi"] = r1(r["pv"] * (1 + unc))
     p["pvb"] = {k: (r2(v) if isinstance(v, float) else v) for k, v in r.items()}
     p["pvb"]["unc"] = r2(unc)
+
+season.attach(players, TODAY, REG)
 
 # ---------------------------------------------------------------- 팀 집계
 FORM = {"SEO": "4-4-2", "DJN": "4-4-2", "ULS": "4-2-3-1", "GWN": "4-4-2", "JBK": "4-3-3", "ICN": "4-4-2",
@@ -735,18 +737,18 @@ SLOTS = {
 }
 
 GAME_MODEL = {
- "SEO": ("점유 기반 측면 과부하", "리그 최고 점유율(55.8%)과 최다 np-xG(58.9, 90분당 1.37)를 함께 낸 유일한 팀. 바베츠·로스가 후방 빌드업을 잡고 정승원이 하프스페이스에서 공격을 연결하며, 클리말라가 박스 안에서 마무리한다. 김진수·문선민의 왼쪽 크로스 루트가 빅찬스의 주 공급원이다."),
+ "SEO": ("점유 기반 측면 과부하", "점유율 55.8%와 시즌 np-xG 58.92를 기록했다. 바베츠·로스가 후방 빌드업을 잡고 정승원이 하프스페이스에서 공격을 연결하며, 클리말라가 박스 안에서 마무리한다. 김진수·문선민의 왼쪽 크로스 루트가 빅찬스의 주 공급원이다."),
  "DJN": ("측면 크로스와 다수 스트라이커", "이명재의 왼발(10도움, 크로스 성공 90분당 2.4회)을 축으로 크로스 비중이 높다. 주민규·디오구·정재희 세 명이 8골 이상을 기록해 득점이 한 명에게 쏠리지 않는다. 실점(47)은 상위권 중 가장 많아 수비 전환 속도가 과제."),
  "ULS": ("이동경 중심의 전환 공격", "점유율은 47.5%로 중위권이지만 np-xG는 2위(56.3). 이동경이 키패스 96회로 리그 2위이고, 야고가 90분당 np-xG 0.79로 박스 안 결정력을 책임진다. 실점 56으로 상위 스플릿 중 수비 지표가 가장 약하다."),
- "GWN": ("중앙 블록과 김대원의 세트플레이", "16무로 리그 최다 무승부. 수비는 실점 39로 2위권이고, 김대원이 11골 11도움에 키패스 101회(리그 최다)로 공격 대부분을 맡는다. 아부달라가 912분에 8골(90분당 np-xG 0.95)을 넣는 조커 패턴이 뚜렷하다."),
- "JBK": ("고점유 4-3-3과 골키퍼 의존 수비", "점유율 54.3%, 실점 39로 리그 2위 수비. 송범근이 클린시트 14경기, 90분당 실점 0.87로 뒤를 받친다. np-xG 54.1에 비해 득점 49로 마무리 효율이 낮아 티아고 영입 이후 박스 안 결정력이 개선됐다."),
+ "GWN": ("중앙 블록과 김대원의 세트플레이", "16무로 김천(20무) 다음으로 무승부가 많았다. 수비는 실점 39로 2위권이고, 김대원이 11골 11도움에 키패스 101회(리그 최다)로 공격 대부분을 맡는다. 아부달라가 912분에 8골(90분당 np-xG 0.95)을 넣는 조커 패턴이 뚜렷하다."),
+ "JBK": ("고점유 4-3-3과 골키퍼 의존 수비", "점유율 54.3%, 실점 39로 리그 2위 수비. 송범근이 클린시트 14경기, 90분당 실점 0.87로 뒤를 받친다. 시즌 49득점, PK 제외 기대득점 54.1을 기록했다."),
  "ICN": ("무고사 타깃 축구", "승격 첫 시즌에 6위. 무고사가 팀 득점의 1/3을 책임지고(16골), 이주용·이청용의 크로스가 주 공급로다. 점유율 52.9%로 볼을 잡는 축구를 하지만 np-xG(41.8)는 8위."),
  "JEJ": ("낮은 블록과 역습", "점유율 46.8%로 볼을 내주고 실점 40으로 버틴다. 네게바가 득점·찬스 메이킹을 함께 맡는 구조라 의존도가 높다. 셀레스틴·피게이레두의 외국인 센터백 조합이 수비의 축."),
- "ANY": ("마테우스 원맨 플레이메이킹", "마테우스가 14골 7도움으로 공격 포인트의 절반 가까이를 만든다. 점유율 45.8%의 직선적인 공격과 수비 블록 중심. 실점 51로 하위 스플릿 중 수비가 약하다."),
+ "ANY": ("마테우스 중심의 공격 전개", "마테우스가 14골 7도움으로 공격 포인트의 절반 가까이를 만든다. 점유율 45.8%의 직선적인 공격과 수비 블록 중심. 실점 51로 하위 스플릿 중 수비가 약하다."),
  "POH": ("기성용 레지스타와 측면 전환", "기성용이 후방에서 롱패스(90분당 성공 4.5회)로 경기를 연다. 시즌 중 이호재가 독일로 떠난 뒤 득점력이 떨어져 37골로 리그 최소 득점권. 황서웅·김호진 등 2005년생 미드필더 기용이 늘었다."),
  "GIM": ("높은 점유의 순환 스쿼드", "병역 복무 선수로 구성돼 시즌 중 전역·입대로 명단이 바뀐다. 점유율 55.8%로 2위지만 20무로 결정력이 부족했다. 연고 협약 종료로 순위와 무관하게 강등."),
  "BUC": ("스리백 저점유 역습", "점유율 39.9%로 리그 최저. 스리백에서 바로 갈레고에게 연결하는 단순한 공격으로 승격 첫 시즌을 치렀다. 실점 60으로 하위권."),
- "GWJ": ("짧은 빌드업 고집과 수비 붕괴", "민상기·안영규의 정확한 패스(90분당 성공 54회 안팎)로 후방부터 짧게 푼다. 그러나 실점 76으로 리그 최다이고, 주전 김경민의 90분당 실점 1.75(1,500분 이상 골키퍼 중 최다)가 결정적이었다. 이레데일이 12골로 고군분투."),
+ "GWJ": ("짧은 빌드업과 76실점", "민상기·안영규의 정확한 패스(90분당 성공 54회 안팎)로 후방부터 짧게 푼다. 그러나 실점 76으로 리그 최다이고, 주전 김경민의 90분당 실점 1.75(1,500분 이상 골키퍼 중 최다)가 결정적이었다. 이레데일이 12골로 고군분투."),
 }
 
 def player_pub(p):
@@ -761,7 +763,7 @@ TS = {tid: team_sum(tid, t["league"]) for tid, t in teams.items()}
 for tid, t in teams.items():
     s_ = TS[tid]
     t["_shotxg"] = (0.11 * s_["pash"] + 0.035 * (s_["sh"] - s_["pash"])) * XG_SCALE
-    t["_pass"] = s_["pa"] / t["p"]
+    t["_pass"] = s_["pa"] / t["xgP"]
 
 # 점유율·np-xG: K리그1·2 모두 K리그 데이터 포털 공식 팀 기록(raw_k1.py, raw_lower.K2_OFFICIAL)을 쓴다.
 # xg는 플레이오프를 포함한 xgP경기 합계라 팀 간 비교는 xg90(90분당)으로 한다.
@@ -784,7 +786,7 @@ def josa(word, a, b):
     return word + (a if has else b)
 
 for tid, t in teams.items():
-    s_ = TS[tid]; g = t["p"]
+    s_ = TS[tid]; g = t["xgP"]
     t["_sty"] = {"pass": s_["pa"] / g, "poss": t["poss"], "direct": s_["lpa"] / max(s_["pa"], 1),
                  "cross": s_["cra"] / g, "tilt": s_["ftp"] / max(s_["ps"], 1), "press": (s_["rec"] + s_["tks"] + s_["int"]) / g,
                  "shots": s_["sh"] / g, "box": s_["pash"] / max(s_["sh"], 1)}
@@ -807,8 +809,8 @@ GM_DEF = [  # 키, 국면, 설명
 GM_DEFR = {"GK", "CB", "FB"}
 
 def gm_of(tid):
-    t = teams[tid]; g = t["p"]
-    R = [p for p in players if p["team"] == tid and "_po" in p]
+    t = teams[tid]; g = t["xgP"]
+    R = [season.club_row(p) for p in players if p["team"] == tid and "_po" in p]
     S = lambda k, roles=None: sum(p["_po"][k] for p in R if roles is None or p["role"] in roles)
     pa, ps = S("pa"), S("ps")
     act = lambda p: p["_po"]["tka"] + p["_po"]["int"] + p["_po"]["cut"]
@@ -897,13 +899,16 @@ def auto_model(t, lgteams):
 team_out = []
 for tid, t in teams.items():
     lg = t["league"]
-    roster = [p for p in players if p["team"] == tid and "left" not in p]
-    mins = sum(p["min"] for p in roster)
-    avg_age = sum(p["age"] * p["min"] for p in roster) / mins
+    roster = [season.club_row(p) for p in players if p["team"] == tid and not p.get("left")
+              and (not p.get("other") or p.get("currentId") == p["id"])]
+    known = [p for p in players if p["team"] == tid and "ageYears" in p and "min" not in p["est"]]
+    mins = sum(p["clubMin"] for p in known)
+    avg_age = sum(p["ageYears"] * p["clubMin"] for p in known) / mins
     foreign = [p for p in roster if p["nat"] not in ("KOR", "?")]
-    u23 = [p for p in roster if p["age"] < 23.5]
-    u23_share = sum(p["min"] for p in u23) / mins
-    sq_pv = sum(p["pv"] for p in roster)
+    u23_share = sum(p["clubMin"] for p in known if p["ageYears"] <= 23) / mins
+    t["ageSample"] = len(known)
+    rated = [p for p in roster if not p.get("identityReview")]
+    sq_pv = sum(p["pv"] for p in rated)
     form = FORM.get(tid) or form_of(tid, roster)
     used, xi = set(), []
     for slot, roles in SLOTS[form]:
@@ -920,8 +925,9 @@ for tid, t in teams.items():
         if cand:
             used.add(cand["id"])
             xi.append({"slot": slot, "pid": cand["id"]})
-    key = sorted(roster, key=lambda p: -(p["q"] - 6.5) * p["min"])[:3]
-    prospects = sorted([p for p in roster if p["age"] < 24.5 and p["min"] >= 300], key=lambda p: -p["pv"])[:4]
+    assert len(xi) == len(used) == 11, tid
+    key = sorted(rated, key=lambda p: -(p["q"] - 6.5) * p["min"])[:3]
+    prospects = sorted([p for p in rated if p.get("ageYears", 99) <= 24 and p["min"] >= 300], key=lambda p: -p["pv"])[:4]
     sty = t["_sty"]
     style = {
         # 포털 실제값
@@ -937,8 +943,13 @@ for tid, t in teams.items():
                      "foreign": len(foreign), "u23Share": r2(u23_share), "squadPv": r1(sq_pv),
                      "xi": xi, "key": [p["id"] for p in key], "prospects": [p["id"] for p in prospects],
                      "budget": (r1(t["pay"] / (0.6 if "기업" in t["owner"] else 0.55)) if t.get("pay") else None),
-                     "ptsPer10": (r2(t["pts"] / t["pay"] * 10) if t.get("pay") else None),
                      "style": style, "gm": t["_gm"], "gmTags": gm_profile(t), "model": model, "modelText": model_text, "n": len(roster)})
+
+assert max(LG_T["K1"], key=lambda x: x["d"])["id"] == "GIM"
+assert sorted((x["d"], x["id"]) for x in LG_T["K1"])[-2:] == [(16, "GWN"), (20, "GIM")]
+assert max(LG_T["K1"], key=lambda x: x["ga"])["id"] == "GWJ"
+assert len([x for x in team_out if x.get("pay")]) == 25
+assert all(len({v["pid"] for v in x["xi"]}) == 11 for x in team_out)
 
 def lower(rows, lg):
     return [dict(ko=r[0], en=r[1], rank=r[2], p=r[3], w=r[4], d=r[5], l=r[6], gf=r[7], ga=r[8], pts=r[9], note=r[10], league=lg)
