@@ -111,5 +111,13 @@ eq(len(_ids), len(set(_ids)), "리그 올스타 중복 없음")
 eq(all(len(xi) == 11 and sum(c["slot"] == "GK" for c in xi) == 1 for k in _as for xi in _as[k]), True, "11명 · GK 1명")
 eq(all(PL[c["pid"]]["league"] == k for k in ("K1", "K2") for xi in _as[k] for c in xi), True, "리그 올스타는 해당 리그 선수")
 eq(all(PL[c["pid"]]["ageYears"] <= 22 for xi in _as["U22"] for c in xi), True, "22세 이하 올스타 나이")
+eq(all(sorted(c["pos"] for c in xi) == sorted(["GK", "LB", "CB", "CB", "RB", "MF", "MF", "MF", "LW", "ST", "RW"])
+       for k in _as for xi in _as[k]), True, "올스타 자리 구성 4-3-3")
+import allstars as _A
+_side = [(c["pid"], c["pos"]) for k in _as for xi in _as[k] for c in xi if c["pos"] in ("LB", "RB", "LW", "RW", "ST", "MF")
+         and _A.STARTS.get(c["pid"]) and c["pos"] not in set.union(*_A.zones(c["pid"], c["role"])[:2])]
+eq(_side, [], "올스타 자리는 실제 선발 위치(30% 이상)")
+_lab = {c["pid"]: c["pos"] for k in ("K1",) for xi in _as[k] for c in xi}
+eq((_lab["SEO-choi-jun"], _lab["SEO-moon-seon-min"]), ("RB", "LW"), "최준 오른쪽 풀백, 문선민 왼쪽 윙")
 eq(all(t.get("verdict", {}).get("tone") in ("good", "mixed", "bad") for t in B.team_out), True, "29개 구단 시즌 평가")
 print(f"PASS · team profile {ok} checks · K1 β {lg('K1')[0]['audit']['beta']:+.6f} · K2 β {lg('K2')[0]['audit']['beta']:+.6f}")

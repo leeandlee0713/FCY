@@ -2217,16 +2217,13 @@ routes.allstar=(view,tab)=>{
       <p>점수 = ${tip("q","시즌 모델 평점")} + 맥락 보정이에요. 보정값은 이 사이트가 정한 판단 기준이에요.</p>
       <p>출전 비중이 75%보다 낮으면 모자란 만큼 빼요(50%면 −0.25). 팀 순위가 높을수록 최대 +0.15를 더해요. 공격형 선수(공격형 미드필더·윙·스트라이커)는 공격 포인트 1개당 +0.01(최대 +0.2), 중앙 미드필더는 최대 +0.1, 골키퍼와 수비수는 팀 실점이 적을수록 최대 +0.15를 더해요.</p>
       <p>리그 올스타는 시즌 출전시간 40% 이상, 22세 이하는 25% 이상인 선수 중에서 뽑아요. 22세 이하는 두 리그를 함께 뽑기 때문에, 리그 안 표준점수로 만든 평점의 수준 차이를 맞추려고 K리그2 선수에게 0.2를 빼요.</p>
-      <p>자리마다 점수가 높은 순서로 1군부터 채워요. 미드필더 3명 중 공격형은 2명까지, 공격 3명은 스트라이커 1명을 먼저 뽑고 나머지 두 자리를 윙·스트라이커·공격형 미드필더 중에서 채워요. 공식 시상식 수상은 점수에 쓰지 않고 표시만 해요.</p></div></details></section>`;
+      <p>자리는 이번 시즌 실제로 선발로 가장 많이 선 위치로 정해요(왼쪽 풀백 LB·LWB, 오른쪽 풀백 RB·RWB, 중앙 DM·CM·AM, 왼쪽 윙 LW·LM, 오른쪽 윙 RW·RM). 그 위치 선수만으로 자리를 못 채울 때만 선발의 30% 이상을 선 선수를 써요.</p>
+      <p>자리마다 점수가 높은 순서로 1군부터 채워요. 중앙 3명 중 공격형 미드필더는 2명까지예요. 공식 시상식 수상은 점수에 쓰지 않고 표시만 해요.</p></div></details></section>`;
 };
 function asLines(xi){
-  const by=s=>xi.filter(c=>c.slot===s);
-  const fb=by("FB"),cb=by("CB");
-  const front=xi.slice(8);
-  const mid=xi.slice(5,8).sort((a,b)=>"DMCMAM".indexOf(a.slot)-"DMCMAM".indexOf(b.slot));
-  const st=front.filter(c=>c.slot==="ST"),wide=front.filter(c=>c.slot!=="ST");
-  const top=st.length===1?[wide[0],st[0],wide[1]]:[...front];
-  return [top.filter(Boolean),[mid[1],mid[0],mid[2]],[fb[0],cb[0],cb[1],fb[1]],by("GK")];
+  const by=s=>xi.filter(c=>c.pos===s);
+  const mid=by("MF").sort((a,b)=>"DMCMAM".indexOf(a.slot)-"DMCMAM".indexOf(b.slot));
+  return [[...by("LW"),...by("ST"),...by("RW")],[mid[1],mid[0],mid[2]],[...by("LB"),...by("CB"),...by("RB")],by("GK")];
 }
 function asPlayer(c){
   const p=P[c.pid],[shirt,trim]=kits[p.team];
@@ -2234,7 +2231,7 @@ function asPlayer(c){
 }
 function asRow(c){
   const p=P[c.pid];
-  return `<a class="as-row" href="${pHref(p)}"><span class="as-slot">${c.slot}</span><span class="as-who"><b>${esc(p.ko)}</b> <small>${esc(c.why)}</small>${c.note?`<span class="as-note">${esc(c.note)}</span>`:""}${c.awards?`<span class="as-aw">${c.awards.map(a=>`<i>${esc(a)}</i>`).join("")}</span>`:""}</span><strong class="num">${fmt.n(c.score,2)}</strong></a>`;
+  return `<a class="as-row" href="${pHref(p)}"><span class="as-slot">${c.slot}</span><span class="as-who"><b>${esc(p.ko)}</b> <small>${esc(c.why)}${c.starts?` · 선발 ${esc(c.starts)}`:""}</small>${c.note?`<span class="as-note">${esc(c.note)}</span>`:""}${c.awards?`<span class="as-aw">${c.awards.map(a=>`<i>${esc(a)}</i>`).join("")}</span>`:""}</span><strong class="num">${fmt.n(c.score,2)}</strong></a>`;
 }
 routes.sources=view=>{
   const ext=(url,name)=>`<a href="${url}" target="_blank" rel="noopener">${name} ↗</a>`;

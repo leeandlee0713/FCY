@@ -6,14 +6,51 @@
 - 역할: 공격형(AM·W·ST)은 공격 포인트 1개당 +0.01(최대 +0.2), 중앙 미드필더(DM·CM)는 같은 방식으로 최대 +0.1,
   골키퍼·수비수(GK·CB·FB)는 팀 실점 순위가 낮을수록 최대 +0.15.
 - 22세 이하 통합 선정에서는 K리그2 선수에게 −0.2(평점이 리그 안 표준점수라 리그 수준 차이를 맞춘다).
-진형은 4-3-3(GK 1, 풀백 2, 센터백 2, 미드필더 3, 공격 3)이고, 미드필더 3명 중 공격형(AM)은 2명까지다.
-공격 3명은 스트라이커 1명을 먼저 뽑고, 남은 두 자리는 윙·스트라이커·공격형 미드필더 중 점수 순으로 채운다.
+진형은 4-3-3(GK, 왼쪽 풀백, 센터백 2, 오른쪽 풀백, 중앙 미드필더 3, 왼쪽 윙, 스트라이커, 오른쪽 윙)이다.
+자리는 선수가 이번 시즌 실제로 선발로 선 위치(포털 선발 명단, lineups.games)로 정한다.
+- 묶음: 왼쪽 풀백 = LB·LWB, 오른쪽 풀백 = RB·RWB, 센터백 = CB, 중앙 = DM·CM·AM, 왼쪽 윙 = LW·LM,
+  오른쪽 윙 = RW·RM, 스트라이커 = ST.
+- 선수는 선발 횟수가 가장 많은 묶음(주 위치)에 들어간다. 주 위치 후보만으로 자리를 못 채울 때만
+  선발의 30% 이상을 선 다른 묶음의 선수로 채운다. 선발 기록이 없으면 포지션(role)으로 정한다.
+- 중앙 3명 중 공격형(그 선수가 중앙에서 가장 많이 선 칸이 AM)은 2명까지다.
 """
 
+from collections import Counter, defaultdict
+
+import lineups
+
 SEASON_MIN = {"K1": 38 * 90, "K2": 32 * 90}
-SLOTS = [("GK", ("GK",), 1), ("FB", ("FB",), 2), ("CB", ("CB",), 2), ("MF", ("DM", "CM", "AM"), 3),
-         ("ST", ("ST",), 1), ("FW", ("W", "ST", "AM"), 2)]
+# (자리, 인원) — 화면 배치 순서와 같다
+SLOTS = [("GK", 1), ("LB", 1), ("CB", 2), ("RB", 1), ("MF", 3), ("LW", 1), ("ST", 1), ("RW", 1)]
+ZONE = {"GK": "GK", "LB": "LB", "LWB": "LB", "RB": "RB", "RWB": "RB", "CB": "CB",
+        "DM": "MF", "CM": "MF", "AM": "MF", "LW": "LW", "LM": "LW", "RW": "RW", "RM": "RW", "ST": "ST"}
+ROLE_ZONE = {"GK": ("GK",), "FB": ("LB", "RB"), "CB": ("CB",), "DM": ("MF",), "CM": ("MF",), "AM": ("MF",),
+             "W": ("LW", "RW"), "ST": ("ST",)}
+SECOND = 0.3
 LEVEL_K2 = 0.2
+
+STARTS = defaultdict(Counter)  # 선수 → 실제 선발 칸별 횟수
+for _fx in lineups.games.values():
+    for _, _, _, _xi in _fx:
+        for (_s, _), _pid in _xi.items():
+            if _pid:
+                STARTS[_pid][_s] += 1
+
+
+def zones(pid, role):
+    """(주 위치 묶음들, 선발 30% 이상 묶음들, 묶음별 가장 많이 선 칸, 선발 기록 문구)"""
+    c = STARTS.get(pid)
+    if not c:
+        z = set(ROLE_ZONE[role])
+        return z, z, {}, ""
+    zc, label = Counter(), {}
+    for s, n in c.most_common():
+        zc[ZONE[s]] += n
+        label.setdefault(ZONE[s], s)
+    tot, top = sum(zc.values()), max(zc.values())
+    main = {z for z, n in zc.items() if n == top}
+    second = {z for z, n in zc.items() if n >= SECOND * tot}
+    return main, second, label, " ".join(f"{s} {n}" for s, n in c.most_common(3))
 
 # 2026 K리그 대상 시상식(2026-12-07) 공식 수상. 선정 점수에는 쓰지 않고 맥락 표시로만 쓴다.
 # 출처: https://supple.kr/news/cmxd1hxgfbab3dgw0yvc3pd44
@@ -100,25 +137,26 @@ def why(p, team, ga_rank, n_teams):
 
 
 def pick(pool, tiers):
-    """pool: 점수 내림차순. 자리별로 위에서부터 채운다."""
+    """pool: 점수 내림차순. 자리마다 주 위치 선수를 점수 순으로 먼저 넣고, 빈자리만 30% 이상 선 선수로 채운다."""
     used, out = set(), []
     for _ in range(tiers):
-        xi = []
-        for slot, roles, n in SLOTS:
-            got, am = 0, 0
-            for c in pool:
-                if got == n:
-                    break
-                if c["pid"] in used or c["role"] not in roles:
-                    continue
-                if slot == "MF" and c["role"] == "AM" and am == 2:
-                    continue
-                am += c["role"] == "AM"
-                used.add(c["pid"])
-                xi.append(dict(c, slot=c["role"] if slot in ("MF", "FW") else slot))
-                got += 1
-            assert got == n, (slot, len(out))
-        out.append(xi)
+        got = {slot: [] for slot, _ in SLOTS}
+        for key in ("main", "second"):
+            for slot, n in SLOTS:
+                for c in pool:
+                    if len(got[slot]) == n:
+                        break
+                    if c["pid"] in used or slot not in c[key]:
+                        continue
+                    lab = c["label"].get(slot, c["role"] if slot == "MF" else slot)
+                    if slot == "MF" and lab == "AM" and sum(x["slot"] == "AM" for x in got["MF"]) == 2:
+                        continue
+                    used.add(c["pid"])
+                    x = {k: v for k, v in c.items() if k not in ("main", "second", "label")}
+                    got[slot].append(dict(x, pos=slot, slot=lab if slot == "MF" else slot))
+        for slot, n in SLOTS:
+            assert len(got[slot]) == n, (slot, len(out))
+        out.append([x for slot, _ in SLOTS for x in got[slot]])
     return out
 
 
@@ -134,8 +172,11 @@ def build(players, teams):
     def cand(p, u22):
         t = by_t[p["team"]]
         n = n_lg[p["league"]]
+        main, second, label, starts = zones(p["id"], p["role"])
         c = dict(pid=p["id"], role=p["role"], league=p["league"], score=score(p, t, n, ga_rank[t["id"]], u22),
-                 why=why(p, t, ga_rank[t["id"]], n))
+                 why=why(p, t, ga_rank[t["id"]], n), main=main, second=second, label=label)
+        if starts:
+            c["starts"] = starts
         if p["id"] in NOTES:
             c["note"] = NOTES[p["id"]]
         if p["id"] in AWARDS:
