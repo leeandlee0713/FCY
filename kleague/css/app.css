@@ -56,6 +56,7 @@ body[data-sec="scout"] { --pc: var(--n-orange); }
 body[data-sec="value"] { --pc: var(--n-yellow); }
 body[data-sec="insight"] { --pc: var(--n-violet); }
 body[data-sec="sources"] { --pc: var(--n-green); }
+body[data-sec="allstar"] { --pc: var(--n-red); }
 
 * { box-sizing: border-box; }
 html { scroll-padding-top: 120px; }
@@ -880,3 +881,24 @@ details.fold > .card.fold-body { padding: 0 20px 20px; }
 details.fold-in { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 details.fold-in > summary { font-size: 14px; color: var(--t1); font-weight: 600; }
 details.fold-in[open] > summary { margin-bottom: 14px; }
+
+/* ------------------------------------------------------------ 시즌 평가 · 올스타 */
+.verdict { border-left: 3px solid var(--v, var(--line-2)); }
+.verdict.good { --v: var(--n-green); } .verdict.mixed { --v: var(--n-yellow); } .verdict.bad { --v: var(--n-red); }
+.verdict .v-tone { margin-left: auto; font-size: 12px; color: var(--v); }
+.verdict .v-title { font-size: 20px; font-weight: 600; line-height: 1.4; margin: 4px 0 8px; word-break: keep-all; }
+.verdict .v-expect { color: var(--t2); font-size: 14px; display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.verdict .v-expect b { color: var(--t1); font-weight: 500; }
+.verdicts { margin-top: 16px; }
+.verdict-line { display: grid; grid-template-columns: 28px 64px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; word-break: keep-all; }
+.verdict-line > span:last-child { color: var(--t2); border-left: 2px solid var(--v); padding-left: 8px; }
+.verdict-line.good { --v: var(--n-green); } .verdict-line.mixed { --v: var(--n-yellow); } .verdict-line.bad { --v: var(--n-red); }
+.allstar .chips { margin-bottom: 16px; }
+.allstar .field-xi { max-width: 560px; margin: 0 auto 16px; }
+.as-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 48px; gap: 8px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.as-slot { font: 600 12px var(--mono, monospace); color: var(--t3); padding-top: 2px; }
+.as-who small { color: var(--t2); font-size: 12.5px; }
+.as-note { display: block; font-size: 13px; color: var(--t2); margin-top: 2px; word-break: keep-all; }
+.as-aw { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.as-aw i { font-style: normal; font-size: 11px; padding: 1px 6px; border: 1px solid var(--pc); border-radius: 999px; color: var(--pc); }
+.as-row strong { text-align: right; color: var(--pc); }

@@ -17,6 +17,7 @@ from raw_k1 import TEAMS, PLAYERS
 from raw_lower import K2_TEAMS, K2_PLAYERS, K3_TABLE, K4_TABLE, LOWER_NOTE, K2_OFFICIAL, ATT_LEAGUE
 import portal
 import season
+import allstars
 
 TODAY = date(2026, 12, 11)
 SEASON_MIN = 38 * 90
@@ -970,6 +971,11 @@ assert max(LG_T["K1"], key=lambda x: x["d"])["id"] == "GIM"
 assert sorted((x["d"], x["id"]) for x in LG_T["K1"])[-2:] == [(16, "GWN"), (20, "GIM")]
 assert max(LG_T["K1"], key=lambda x: x["ga"])["id"] == "GWJ"
 assert len([x for x in team_out if x.get("pay")]) == 25
+from season_verdict import VERDICT
+assert set(VERDICT) == {x["id"] for x in team_out}
+for x in team_out:
+    tone, title, expect, text = VERDICT[x["id"]]
+    x["verdict"] = dict(tone=tone, title=title, expect=expect, text=text)
 assert all(len({v["pid"] for v in x["xi"]}) == 11 for x in team_out)
 
 def lower(rows, lg):
@@ -983,6 +989,7 @@ out = {
                "xgScale": r2(XG_SCALE), "mult": MULT, "growth": AGE_GROWTH, "cf": CONTRACT_F, "roleW": ROLE_W},
     "metrics": METRICS, "gkMetrics": GK_METRICS,
     "teams": team_out,
+    "allstars": allstars.build(players, team_out),
     "players": [player_pub(p) for p in players],
     "k3": lower(K3_TABLE, "K3"), "k4": lower(K4_TABLE, "K4"),
     "lowerNote": {"k3": LOWER_NOTE["K3"], "k4": LOWER_NOTE["K4"]},
