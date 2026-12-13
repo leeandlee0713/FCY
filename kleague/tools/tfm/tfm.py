@@ -25,6 +25,17 @@ AG = {"2014-10-02": ["132529","314398"],
 POS = {'Goalkeeper':'GK','Centre-Back':'DF','Left-Back':'DF','Right-Back':'DF',
        'Defensive Midfield':'MF','Central Midfield':'MF','Attacking Midfield':'MF'}   # 나머지는 FW
 GFEATS = ["one","lmv","a","a2","youth","mom","mom_na","dd","stale","gk","def","mid","yr"]
+# Transfermarkt 세부 포지션 → KPV 포지션
+KPOS = {'Centre-Forward':'FW','Second Striker':'FW','Left Winger':'WG','Right Winger':'WG','Left Midfield':'WG','Right Midfield':'WG',
+        'Attacking Midfield':'AM','Central Midfield':'CM','Defensive Midfield':'DM','Left-Back':'FB','Right-Back':'FB','Centre-Back':'CB','Goalkeeper':'GK'}
+KMARKET = dict(big5='big5', eu='eu_mid', me='me', jpn='j1', chn='csl_new')   # 시장 묶음 → KPV 해외 매수 시장
+
+
+def _psv(name, key=('id', 'date')):
+    p = HERE/name
+    if not p.exists(): return {}
+    with p.open(encoding='utf-8') as f:
+        return {tuple(r[k] for k in key): r for r in csv.DictReader(f, delimiter='|')}
 
 
 def load():
@@ -36,6 +47,9 @@ def load():
     with (HERE.parent/'kpv/observations.csv').open(encoding='utf-8') as f:
         obs = {(o['tmId'], o['date']): o for o in csv.DictReader(f)}
     out = []
+    portal = _psv('portal_prior_season.psv', ('tmId', 'date'))      # K리그 데이터 포털: 이적 직전 시즌 출전 시간·슈팅
+    world = _psv('global_k_predictions.psv')                         # 전 세계판 TFM-X가 K리그 거래에 낸 추정(시간순)
+    kpv = _psv('kpv_hist.psv')                                       # 원본 KPV 엔진이 과거 거래에 낸 값(kpv_hist.mjs)
     with (HERE/'transfers_tm.psv').open(encoding='utf-8') as f:
         for r in csv.DictReader(f, delimiter='|'):
             k = (r['id'], r['date']); o = obs.get(k); s = smp[k]; t = d(r['date'])
@@ -43,10 +57,16 @@ def load():
             age = (t - d(r['dob'])).days/365.25
             pos = POS.get(r['subpos'], 'FW')
             foreign = int(r['cit'] != 'Korea, South')
+            ag = any(r['id'] in ids and r['date'] > day for day, ids in AG.items())
             e = dict(id=r['id'], name=r['name'], date=r['date'], year=t.year, fee=int(r['fee']), y=math.log(int(r['fee'])),
                      age=age, market=MARKET.get(r['to_id'], 'dom'), to=r['to'], pos=pos, foreign=foreign,
                      buy_med=float(s[3]) if s[3] else None, sell_med=float(s[5]) if s[5] else None,
-                     mil=int(foreign or bool(s[6]) or any(r['id'] in ids and r['date'] > day for day, ids in AG.items())))
+                     mil=int(foreign or bool(s[6]) or ag),
+                     kpos=KPOS.get(r['subpos'], 'FW'), milkind='foreign' if foreign else 'exempt' if ag else 'done' if s[6] else None)
+            pt, w, kv = portal.get(k), world.get(k), kpv.get(k)
+            if pt: e.update(min=int(pt['min']), ppos=pt['pos'], shots=int(pt['shots']), sot=int(pt['sot']))
+            if w: e.update(wp=float(w['pred_fwd']), wps=float(w['pred_strict']), wpall=float(w['pred_all']), mvt=int(w['mvt']))
+            if kv: e.update(kpv=float(kv['kpvEur']), perf=float(kv['perfScore']))
             if r['mv_pre30']:
                 mv = int(r['mv_pre30']); m12 = int(r['mv_12m']) if r['mv_12m'] else None
                 e.update(mv=mv, mv12=m12, peak=int(r['peak_before']), stale=(t - d(r['mv_pre30_date'])).days)
@@ -76,6 +96,15 @@ def feats(e):
                  dd=math.log(e['mv']/e['peak']), stale=min(1095, e['stale'])/365)
     f.update(buy=(e['buy_med'] - 13) if e.get('buy_med') else 0., buy_na=float(not e.get('buy_med')),
              sell=(e['sell_med'] - 13) if e.get('sell_med') else 0., sell_na=float(not e.get('sell_med')))
+    if e.get('min') is not None and e.get('apps') is not None:          # 2차(fit2.py): 포털 출전 시간 기반 공통 변수
+        mn = e['min']; p90 = 90/(mn + 450)                               # 450분을 더해 출전이 적은 선수의 비율을 눌러 준다
+        f.update(min=(mn - 1800)/900, minlow=max(0., 900 - mn)/900, ga90=(e['goals'] + e['assists'])*p90, g90=e['goals']*p90,
+                 sh90=e['shots']*p90, sot90=e['sot']*p90, mpa=min(90., mn/max(1, e['apps']))/90,
+                 pdf=float(e['ppos'] == 'DF'), pmf=float(e['ppos'] == 'MF'), pgk=float(e['ppos'] == 'GK'))
+    else:
+        f.update(min=0., minlow=0., ga90=0., g90=0., sh90=0., sot90=0., mpa=0., pdf=0., pmf=0., pgk=0.)
+    if e.get('wp') is not None: f.update(wp=e['wp'], wps=e['wps'], wpall=e['wpall'])
+    if e.get('kpv'): f.update(lkpv=math.log(e['kpv']) - 13, kpvraw=math.log(e['kpv']), perf=(e['perf'] - 60)/10)
     return f
 
 

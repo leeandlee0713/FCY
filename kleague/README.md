@@ -85,6 +85,8 @@ KPV 엔진은 `tools/kpv/kpvEngine.ts`가 원본이고 `js/kpv-engine.js`는 타
 
 `tools/tfm/`에 KPV·PV와 별도인 이적료 모델 두 개가 있다. TFM-U는 사이트 DB와 KPV 입력에 공통인 값만 쓰고, TFM-X는 Transfermarkt 시장가 이력과 전 세계 유료 이적 10,465건을 더 쓴다. 식, 검증 방법과 결과, 한계, 재현 방법은 [`tools/tfm/README.md`](tools/tfm/README.md)에 있다. 화면에는 아직 붙이지 않았다.
 
+2차(2026-12-14)로 K리그를 뺀 전 세계 유료 이적 15,583건으로 맞춘 전 세계판 TFM-X(`world_model.mjs`, 시간순 검증 9,804건의 로그 MAE 0.549), 포털 출전 시간을 넣은 TFM-U2, 원본 KPV 엔진을 과거 거래 89건에 적용한 실측(로그 MAE 0.497, 보정안은 모두 원본보다 나빠 식은 그대로 둔다)을 더했다. `tools/kpv/kpvEngine.ts`는 건드리지 않았다.
+
 ## 게임모델 지표와 유사 게임모델 지도
 
 팀이 "어떻게 경기하는가"만 본다. 득점·실점·승점 같은 결과와 나이·PV 같은 스쿼드 지표는 넣지 않는다.
