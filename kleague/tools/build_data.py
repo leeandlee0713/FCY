@@ -779,8 +779,7 @@ GM_DEF = [  # 키, 국면, 설명
     ("shotpass", "prog", "패스 100회당 슈팅"), ("aerial", "prog", "공중 경합 비중"),
     ("crossdep", "route", "공격지역 패스 대비 크로스"), ("wide", "route", "측면(풀백·윙어) 키패스 비중"),
     ("drib", "route", "패스 100회당 드리블"), ("box", "route", "박스 안 슈팅 비중"),
-    ("intens", "def", "수비 행동(상대 점유 50% 환산)"), ("deep", "def", "걷어내기·블록 비중"), ("height", "def", "전방 수비 가담 지수"),
-    ("b3", "shape", "스리백 선발 비중"), ("fw2", "shape", "투톱 선발 비중"),
+    ("intens", "def", "수비 행동(점유율 보정)"), ("deep", "def", "걷어내기·블록 비중"), ("height", "def", "전방 수비 가담 지수"),
 ]
 import lineups
 
@@ -811,15 +810,22 @@ def gm_of(tid):
         "shotpass": r2(S("sh") / pa * 100), "aerial": r1(S("aea") / max(S("aea") + S("gda"), 1) * 100),
         "crossdep": r1(S("cra") / max(S("ftp"), 1) * 100), "wide": r1(S("kp", {"FB", "W"}) / max(S("kp"), 1) * 100),
         "drib": r2(S("dra") / pa * 100), "box": r1(S("pash") / max(S("sh"), 1) * 100),
-        # PPDA처럼 상대가 공을 가진 시간으로 나눠 '볼을 덜 가진 팀이 수비를 더 많이 하는' 효과를 지운다
-        "intens": r1(da / g * 50 / (100 - t["poss"])),
+        # 우선 경기당 횟수를 넣고, 아래에서 리그 회귀로 점유율 효과만 뺀다
+        "intens": da / g,
         "deep": r1((S("clr") + S("blk")) / max(S("clr") + S("blk") + da, 1) * 100), "height": r1(height),
-        # 구조: 경기센터 선발 진형 집계(정규리그). 명단 역할별 출전시간 비중은 실제 진형과 맞지 않아 뺐다.
-        "b3": r1(back3), "fw2": r1(two),
     }
 
 for t in teams.values():
     t["_gm"] = gm_of(t["id"])
+# 수비 행동의 점유율 보정. 예전에는 상대 점유 시간으로 나눴는데(×50÷(100−점유율)), 경기당 횟수는 팀 간 차이가 작아
+# 보정값이 점유율과 거의 같이 움직였다(상관 K1 0.88, K2 0.76). 리그 안에서 횟수를 점유율에 회귀시켜
+# 기울기만큼만 빼고 점유율 50% 기준으로 맞춘다. 보정 뒤 점유율과의 상관은 0이다.
+for lst in LG_T.values():
+    xs = [x["poss"] for x in lst]; ys = [x["_gm"]["intens"] for x in lst]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    slope = sum((a - mx) * (b - my) for a, b in zip(xs, ys)) / sum((a - mx) ** 2 for a in xs)
+    for x in lst:
+        x["_gm"]["intens"] = r1(x["_gm"]["intens"] - slope * (x["poss"] - 50))
 for lg, lst in LG_T.items():
     for k, _, _ in GM_DEF:
         v = [x["_gm"][k] for x in lst]
@@ -910,7 +916,7 @@ def auto_model(t, lgteams):
             f"골키퍼 롱패스 비중 {gm['gklong']:.0f}%로 {tags['build']['v']}에 가깝다. "
             f"전진 방식은 {tags['prog']['v']}(전방 패스 {gm['fwd']:.0f}%, 공격지역 패스 {gm['tilt']:.0f}%), "
             f"공격 루트는 {tags['route']['v']}(크로스 {gm['crossdep']:.0f}%, 측면 키패스 {gm['wide']:.0f}%). "
-            f"수비는 {tags['def']['v']}(상대 점유 50% 환산 수비 행동 {gm['intens']:.0f}회). "
+            f"수비는 {tags['def']['v']}(점유율 보정 수비 행동 {gm['intens']:.0f}회). "
             f"{t['rank']}위로 {t['gf']}득점 {t['ga']}실점.")
     return name, text
 
