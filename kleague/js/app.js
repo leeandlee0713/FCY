@@ -629,7 +629,7 @@ const T_RANK_ALL = [
   ["press", "경기당 볼 탈취", t => t.style.press, 1, "def"], gmOpt("intens", "def"), gmOpt("height", "def"), gmOpt("deep", "def"),
   ["att", "평균 관중", t => t.att, 0, "fin"], ["occ", "좌석 점유율", t => t.occ, 1, "fin", false, false, "%"], ["squadPv", "스쿼드 PV(억 원)", t => t.squadPv, 1, "fin"],
   ["pay", "2025 연봉 총액(억 원)", t => t.pay, 1, "fin"],
-  ["avgAge", "평균 나이(낮은 순)", t => t.avgAge, 1, "fin", true], ["u23Share", "23세 이하 출전 비중", t => t.u23Share * 100, 0, "fin", false, false, "%"],
+  ["avgAge", "평균 나이(낮은 순)", t => t.avgAge, 1, "fin", true], ["u22Share", "22세 이하 출전 비중", t => t.u22Share * 100, 0, "fin", false, false, "%"],
 ];
 const T_RANK = { k1: T_RANK_ALL, k2: T_RANK_ALL };
 const newTS = () => ({ rank: "pts", sel: null, cmp: null, mode: "poss", gx: "own", gy: "act", view: "card", type: "all", diff: "gap", lower: "k3", ovl: false, pos: "all", sort: "min", dir: -1 });
@@ -1059,6 +1059,23 @@ function teamMap(box, lg, id) {
   window.addEventListener("hashchange",()=>observer.disconnect(),{once:true});
 }
 
+// 유망주: 22세 이하(2026-12-13 사용자 기준). 부문 22세 이하 · 20세 이하 · 데뷔 시즌(2026년 K리그 첫 출전).
+// 데뷔 판정은 빌드(build_data.py, 포털 2018~2025 출전 기록 이름 대조)가 정한 p.debut을 그대로 쓴다.
+const PROSPECT = [["u22", "22세 이하", "만 22세 이하"], ["u20", "20세 이하", "만 20세 이하"], ["debut", "데뷔 시즌", "만 22세 이하 중 2026년에 K리그 첫 출전"]];
+function prospectTabs(id, body) {
+  return `<div class="pros" data-pros="${id}"><div class="chips" role="tablist" aria-label="유망주 부문">${PROSPECT.map(([k, l], i) =>
+      `<button class="chip${i ? "" : " on"}" role="tab" aria-selected="${!i}" data-k="${k}">${l}</button>`).join("")}</div>
+    ${PROSPECT.map(([k, , d], i) => `<div class="pros-p" data-k="${k}"${i ? " hidden" : ""}><p class="meta">${d} · ${tip("pv", "PV")}순</p>${body(k)}</div>`).join("")}</div>`;
+}
+// 화면을 다시 그려도 동작하도록 문서 한 곳에서 처리한다
+document.addEventListener("click", e => {
+  const b = e.target.closest(".pros .chips .chip"); if (!b) return;
+  const box = b.closest(".pros");
+  $$(".chips .chip", box).forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); });
+  $$(".pros-p", box).forEach(x => x.hidden = x.dataset.k !== b.dataset.k);
+});
+const isProspect = (p, k) => p.ageYears != null && p.ageYears <= (k === "u20" ? 20 : 22) && (k !== "debut" || p.debut === true);
+
 // 팀 기록 한눈에: 빌드(tools/team_profile.py)가 만든 teamProfile을 그대로 보여 준다. JS에서 다시 분류하지 않는다.
 const TP_METRICS = [
   ["poss", "점유율", "%", "경기에서 우리 팀이 공을 갖고 있던 시간의 비율이에요."],
@@ -1169,7 +1186,7 @@ function viewTeam(view, lg, id) {
     <div class="team-aside">
       ${lineupCard(t,po)}
         <details><summary>핵심 선수와 유망주</summary><p class="meta">시즌 ${tip("q","모델 평점")}에서 6.5를 뺀 값 × 구단 출전시간</p>${shortList(t.key)}
-        <p class="meta">24세 이하 · 구단 300분 이상 · ${tip("pv","PV")}순</p>${shortList(t.prospects)||"해당 선수 없음"}</details></section>
+        <h3 class="pros-h">유망주</h3>${prospectTabs("tp", k => shortList(t.prospects[k]) || `<p class="meta">해당 선수 없음</p>`)}</details></section>
       <details id="tactics" class="card reveal"><summary>팀 모델 · 전술 기록 ${styleRows.length}개</summary>
         <h3>${esc(t.model)}</h3>
         <p class="prose">${esc(t.lineup.note)}</p>
@@ -1183,7 +1200,7 @@ function viewTeam(view, lg, id) {
         <a class="more" href="#/sources">단위와 출처 →</a></details>
       ${simCard}${radarCard}
       <details id="club-info" class="card reveal"><summary>구단 정보와 재정</summary>
-        ${facts([["연고 · 홈구장",esc(t.city)+" · "+esc(t.stadium)],["창단 · 운영",esc(t.founded)+" · "+esc(t.owner)],["평균 관중",fmt.n(t.att)+"명"],["좌석 점유율",fmt.n(occ,1)+"%"],["출전시간 가중 평균 나이",fmt.n(t.avgAge,1)+"세 · "+t.ageSample+"개 기록"],["23세 이하 출전 비중",fmt.n(t.u23Share*100)+"%"],["2025 연봉 총액",t.pay?fmt.won(t.pay)+" 원 · "+t.payLeague+" 소속":esc(t.payNote)],["스쿼드 PV",fmt.won(t.squadPv)+" 원 · 현 소속 기준"]])}
+        ${facts([["연고 · 홈구장",esc(t.city)+" · "+esc(t.stadium)],["창단 · 운영",esc(t.founded)+" · "+esc(t.owner)],["평균 관중",fmt.n(t.att)+"명"],["좌석 점유율",fmt.n(occ,1)+"%"],["출전시간 가중 평균 나이",fmt.n(t.avgAge,1)+"세 · "+t.ageSample+"개 기록"],["22세 이하 출전 비중",fmt.n(t.u22Share*100)+"%"],["2025 연봉 총액",t.pay?fmt.won(t.pay)+" 원 · "+t.payLeague+" 소속":esc(t.payNote)],["스쿼드 PV",fmt.won(t.squadPv)+" 원 · 현 소속 기준"]])}
         ${t.budget?`<p class="meta">운영비는 연봉 비중 ${t.owner.includes("기업")?60:55}%를 가정하면 약 ${fmt.won(t.budget)} 원입니다. 실제 결산 금액은 확인되지 않았습니다.</p>`:""}
       </details>
     </div>
@@ -1746,13 +1763,16 @@ function valuePv(view) {
 
   const top=pvList;
   const byTeam = D.teams.slice().sort((a, b) => b.squadPv - a.squadPv);
-  const u23=top.filter(p=>p.ageYears!=null&&p.ageYears<=23);
+  const u22=top.filter(p=>isProspect(p,"u22"));
   view.innerHTML=pageHead(view,"value","","구단 보유가치 PV",`${tip("uv","사용가치")}와 ${tip("ev","교환가치")}를 절반씩 반영하고 ${tip("op","성장 옵션")}을 더한 추정치입니다. 계약 연도는 나이와 이적 이력으로 추정합니다.`)+`
   <section class="grid g-3">
     ${stat({ label: `최고 PV ${dot(true)}`, fig: fmt.pv(top[0].pv), unit: "억원", sub: `${esc(top[0].ko)} · ${esc(T[top[0].team].short)}`, href: pHref(top[0]) })}
     ${stat({ label: `스쿼드 PV 1위 ${dot(true)}`, fig: fmt.n(byTeam[0].squadPv, 0), unit: "억원", sub: esc(byTeam[0].ko), href: tHref(byTeam[0]) })}
-    ${stat({ label: `23세 이하 1위 ${dot(true)}`, fig: fmt.pv(u23[0].pv), unit: "억원", sub: `${esc(u23[0].ko)} · ${u23[0].ageYears}세`, href: pHref(u23[0]) })}
+    ${stat({ label: `22세 이하 1위 ${dot(true)}`, fig: fmt.pv(u22[0].pv), unit: "억원", sub: `${esc(u22[0].ko)} · ${u22[0].ageYears}세`, href: pHref(u22[0]) })}
   </section>
+  <section class="card" id="prospects" style="margin-top:16px"><div class="card-h"><h2>유망주 PV 순위</h2><span class="meta">K리그1 · K리그2 현 소속</span></div>
+    ${prospectTabs("vp", k => { const l = top.filter(p => isProspect(p, k)); return l.slice(0, 20).map((p, i) => item(p, i + 1, fmt.won(p.pv), " · " + ageText(p))).join("") || `<p class="meta">해당 선수 없음</p>`; })}
+    <p class="meta">데뷔 시즌은 K리그 데이터 포털의 2018~2025 K리그1·2 출전 기록에 같은 이름이 없는 선수예요. 포털 표에 생년월일이 없어 이름으로 대조했고, 같은 이름의 다른 선수가 있어 가릴 수 없는 ${top.filter(p => p.ageYears <= 22 && p.debut === null).length}명은 넣지 않았어요.</p></section>
   <section class="grid g-main">
     <div class="card"><div class="card-h"><h2>${tip("pv","PV 순위")}</h2><a class="more" href="#/scout/rank?metric=pv">현 소속 선수 순위 →</a></div>
       <p class="meta">리그별 현역 기록 · 같은 금액은 공동 순위 · 동명 기록 검토 중인 선수 제외</p>
@@ -2202,18 +2222,18 @@ routes.sources=view=>{
     <p><a href="#/value/pv?method=1">PV 계산 근거</a> · <a href="#/value/kpv?method=1">KPV 계산 근거와 출처</a></p></section>`;
 };
 function previousStories(){
-  const share=ts=>fmt.n(100*ts.reduce((a,t)=>a+t.u23Share,0)/ts.length,1);
+  const share=ts=>fmt.n(100*ts.reduce((a,t)=>a+t.u22Share,0)/ts.length,1);
   const scored=season.filter(p=>p.league==="K1"&&p.regular);
   const goals=rows=>rows.reduce((a,p)=>a+p.regular.g,0);
   const foreign=goals(scored.filter(p=>!["?","KOR"].includes(p.nat)));
-  const ageBands=[[0,23,"23세 이하"],[24,29,"24~29세"],[30,100,"30세 이상"]].map(([lo,hi,l])=>{
+  const ageBands=[[0,22,"22세 이하"],[23,29,"23~29세"],[30,100,"30세 이상"]].map(([lo,hi,l])=>{
     const ps=pvList.filter(p=>p.ageYears!=null&&p.ageYears>=lo&&p.ageYears<=hi&&p.min>=900);
     return [l,fmt.won(ps.reduce((a,p)=>a+p.pv,0)/ps.length)+" · "+ps.length+"개 기록"];
   });
   const stories=[
     ["팀 공격","대전 62골, PK 제외 기대득점 51.65","득점에는 페널티킥이 포함됩니다. 두 숫자의 차이로 결정력을 평가하기는 어렵습니다. 팀 비교에는 포털의 90분당 np-xG를 사용합니다.","k1/teams/rank?metric=xg90","팀별 np-xG/90"],
     ["골 결정력","이동경의 13골 중 PK를 뺀 득점은 9골","같은 조건의 기대득점은 9.18입니다. 슈팅 기회를 득점으로 얼마나 연결했는지 비교할 때는 양쪽에서 PK를 제외합니다. 비율 표는 누계 np-xG가 1 이상인 선수만 다룹니다.","k1/players/rank?metric=fin","선수별 PK 제외 득점 ÷ np-xG"],
-    ["젊은 선수의 시간",`23세 이하 출전 비중은 K1 ${share(TEAMS)}%, K2 ${share(K2T)}%`,"구단별로 생년월일과 출전시간이 확인된 기록 중 만 23세 이하가 뛴 시간의 비중을 구해 단순 평균했습니다. 이적 전후 구간을 구분하며 K2 네 팀은 PO를 포함합니다.","k2/teams/rank?metric=u23Share","K2 구단별 비중"],
+    ["젊은 선수의 시간",`22세 이하 출전 비중은 K1 ${share(TEAMS)}%, K2 ${share(K2T)}%`,"구단별로 생년월일과 출전시간이 확인된 기록 중 만 22세 이하가 뛴 시간의 비중을 구해 단순 평균했습니다. 이적 전후 구간을 구분하며 K2 네 팀은 PO를 포함합니다.","k2/teams/rank?metric=u22Share","K2 구단별 비중"],
     ["외국인 득점",`K1 선수 득점 ${goals(scored)}골 중 외국 국적 선수 ${foreign}골`,"정규 기록이 확인된 선수 득점의 합계를 분모로 삼았습니다. 구단 득점 총계와 차이가 날 수 있습니다. 국적 미확인은 외국인 득점에 넣지 않았습니다.","scout/filter?lg=K1&nat=abroad&metric=g&min=0","현 소속 외국인 득점 기록"],
     ["나이와 가치","연령대별 평균 PV","900분 이상 출전하고 생년월일이 확인된 현역 리그 기록을 비교했습니다. 모델 자체가 나이에 따라 성장과 이적 가능성을 다르게 평가합니다. 실제 시장 거래의 평균과는 구분해 보세요.","value/pv","PV와 계산 근거",facts(ageBands)]
   ];

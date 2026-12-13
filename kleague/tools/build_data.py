@@ -741,6 +741,27 @@ GAME_MODEL = {
 def player_pub(p):
     return {k: v for k, v in p.items() if not k.startswith("_") and k != "pko"}
 
+# 유망주 기준: 22세 이하(2026-12-13 사용자 지정). 부문은 22세 이하 · 20세 이하 · 데뷔 시즌(2026년에 K리그 첫 출전).
+PROSPECT_AGE, YOUNG_AGE = 22, 20
+def _prior():
+    out = {}
+    with open(os.path.join(os.path.dirname(__file__), "portal", "prior_apps_2018_2025.txt"), encoding="utf-8") as f:
+        for line in f:
+            if line.strip() and not line.startswith("#"):
+                ko, ys = line.rstrip("\n").split("|")
+                out[ko] = [2000 + int(y) for y in ys.split(".") if y]
+    return out
+PRIOR = _prior()
+for p in players:
+    if p.get("ageYears") is None or p["ageYears"] > PROSPECT_AGE:
+        continue
+    by = int(p["born"][:4])
+    # 만 16세 전 연도의 같은 이름 기록은 다른 선수다. 포털 표에 생년월일이 없어 이름으로 대조한다.
+    yrs = [y for y in PRIOR.get(p["ko"], []) if y - by >= 16]
+    namesake = any(q["ko"] == p["ko"] and q.get("born") != p.get("born") for q in players)
+    # True: 2018~2025 K리그1·2 출전 없음(2026 데뷔). None: 같은 이름 선수가 있어 판별 불가.
+    p["debut"] = True if not yrs else None if namesake else False
+
 # 포털 기록 팀 합계(90분 이상 출전 선수 합)
 def team_sum(tid, lg):
     rows = PORTAL[lg].get(tid, [])
@@ -892,13 +913,15 @@ for tid, t in teams.items():
     mins = sum(p["clubMin"] for p in known)
     avg_age = sum(p["ageYears"] * p["clubMin"] for p in known) / mins
     foreign = [p for p in roster if p["nat"] not in ("KOR", "?")]
-    u23_share = sum(p["clubMin"] for p in known if p["ageYears"] <= 23) / mins
+    u22_share = sum(p["clubMin"] for p in known if p["ageYears"] <= PROSPECT_AGE) / mins
     t["ageSample"] = len(known)
     rated = [p for p in roster if not p.get("identityReview")]
     sq_pv = sum(p["pv"] for p in rated)
     form, xi, estimated, evidence = lineups.build(tid, roster)
     key = sorted(rated, key=lambda p: -(p["q"] - 6.5) * p["min"])[:3]
-    prospects = sorted([p for p in rated if p.get("ageYears", 99) <= 24 and p["min"] >= 300], key=lambda p: -p["pv"])[:4]
+    young = sorted([p for p in rated if p.get("ageYears", 99) <= PROSPECT_AGE], key=lambda p: (-p["pv"], -p["min"]))
+    prospects = {"u22": [p["id"] for p in young][:5], "u20": [p["id"] for p in young if p["ageYears"] <= YOUNG_AGE][:5],
+                 "debut": [p["id"] for p in young if p.get("debut") is True][:5]}
     sty = t["_sty"]
     style = {
         # 포털 실제값
@@ -912,8 +935,8 @@ for tid, t in teams.items():
     else:
         model, model_text = auto_model(t, LG_T[lg])
     team_out.append({**{k: v for k, v in t.items() if not k.startswith("_")}, "form": form, "avgAge": r1(avg_age),
-                     "foreign": len(foreign), "u23Share": r2(u23_share), "squadPv": r1(sq_pv),
-                     "xi": xi, "estimatedXi": estimated, "lineup": evidence, "key": [p["id"] for p in key], "prospects": [p["id"] for p in prospects],
+                     "foreign": len(foreign), "u22Share": r2(u22_share), "squadPv": r1(sq_pv),
+                     "xi": xi, "estimatedXi": estimated, "lineup": evidence, "key": [p["id"] for p in key], "prospects": prospects,
                      "budget": (r1(t["pay"] / (0.6 if "기업" in t["owner"] else 0.55)) if t.get("pay") else None),
                      "style": style, "gm": t["_gm"], "gmTags": gm_profile(t), "model": model, "modelText": model_text, "n": len(roster)})
 
