@@ -11,7 +11,8 @@
       await sl(8000);
       const r = await fetch(u);
       if (r.status === 200) return new DOMParser().parseFromString(await r.text(), "text/html");
-      if (r.status === 429) { FB.blocked = true; throw new Error("429"); }
+      if (r.status === 404) throw new Error("404 " + u);
+      if (r.status === 429 || r.status === 403) { FB.blocked = true; throw new Error("429"); }
       await sl(20000 * (i + 1));
     }
     throw new Error("fail " + u);
@@ -56,6 +57,30 @@
     }
     return "done " + tag;
   };
+  // 시즌 선수 출전 표(playingtime: 출전·분·선발·교체, 선수×구단 행)와 일정표를 받는다. 키 "S#"+tag.
+  FB.stats = async (tag, comp, slug, name) => {
+    const k = "S#" + tag; const have = await all(); if (have[k]) return "have";
+    const base = slug ? `/en/comps/${comp}/${slug}/` : `/en/comps/${comp}/`; const pre = slug ? slug + "-" : "";
+    const strip = (d) => new DOMParser().parseFromString(d.documentElement.outerHTML.replace(/<!--|-->/g, ""), "text/html");
+    const pd = strip(await get(`${base}playingtime/${pre}${name}-Stats`));
+    const tb = pd.querySelector("table#stats_playing_time");
+    const pt = tb ? [...tb.querySelectorAll("tbody tr:not(.thead)")].map((tr) => {
+      const g = (s) => tr.querySelector(`[data-stat=${s}]`); const v = (s) => { const x = g(s)?.textContent.trim().replace(/,/g, ""); return x === "" || x == null ? null : +x; };
+      const pa = g("player"); const ta = g("team")?.querySelector("a");
+      return [pa?.dataset.appendCsv || null, pa?.textContent.trim(), ta ? ta.getAttribute("href").split("/")[3] : null, g("team")?.textContent.trim(), v("games"), v("minutes"), v("games_starts"), v("games_subs"), v("unused_subs"), v("birth_year"), g("position")?.textContent.trim()];
+    }).filter((r) => r[1]) : null;
+    const title = pd.querySelector("h1")?.textContent.trim();
+    const sd = await get(`${base}schedule/${pre}${name}-Scores-and-Fixtures`);
+    const sched = [...sd.querySelectorAll("table[id^=sched] tbody tr")].map((tr) => {
+      const g = (s) => tr.querySelector(`[data-stat=${s}]`)?.textContent.trim(); const a = tr.querySelector("[data-stat=match_report] a");
+      return [g("round") || "", g("gameweek") || "", g("date"), g("home_team"), g("away_team"), g("score"), a?.getAttribute("href") || null, g("notes") || ""];
+    }).filter((r) => r[3]);
+    await DB("readwrite", (s) => s.put({ tag, kind: "stats", comp, slug, title, pt, sched, retrieved: new Date().toISOString() }, k));
+    return `${tag}: pt ${pt ? pt.length : "none"}, sched ${sched.length}`;
+  };
+  // 정규 외 경기 등 특정 경기 보고서만 받는다. ms = [[tag, url]]
+  FB.matches = async (ms) => { const have = await all(); FB.st.m = { n: ms.length, done: 0 }; for (const [tag, url] of ms) { const k = tag + "#" + url.split("/")[3]; if (!have[k]) { try { const md = await get(url); const p = match(md); await DB("readwrite", (s) => s.put({ tag, url, status: p.length ? "ok" : "nolineup", players: p }, k)); } catch (e) { FB.log.push([k, String(e)]); if (FB.blocked) return "blocked"; } } FB.st.m.done++; } return "done"; };
+  FB.runStats = async (jobs) => { FB.st.s = { n: jobs.length, done: 0 }; for (const j of jobs) { try { FB.log.push(await FB.stats(...j)); } catch (e) { FB.log.push([j[0], String(e)]); if (FB.blocked) break; } FB.st.s.done++; } FB.finishedStats = true; };
   FB.run = async (jobs) => { for (const [tag, url, re] of jobs) { const r = await FB.season(tag, url, re); if (r === "blocked") break; } FB.finished = true; };
   let b = document.getElementById("fcy-fb");
   if (!b) { b = document.createElement("button"); b.id = "fcy-fb"; b.style.cssText = "position:fixed;left:10px;top:10px;z-index:2147483647;padding:14px 20px;background:#ff7a1a;color:#000;font:700 16px sans-serif;border:0;border-radius:8px"; document.body.appendChild(b); }
