@@ -13,6 +13,7 @@
   async function J(u, tries = 6) {
     for (let i = 0; i < tries; i++) {
       req++;
+      await sleep(120);
       let r;
       try { r = await fetch(u); } catch (e) { await sleep(1500 * (i + 1)); continue; }
       if (r.status === 200) return r.json();
