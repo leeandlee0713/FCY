@@ -1060,7 +1060,7 @@ function teamMap(box, lg, id) {
 }
 
 // 유망주: 22세 이하(2026-12-13 사용자 기준). 부문 22세 이하 · 20세 이하 · 데뷔 시즌(2026년 K리그 첫 출전).
-// 데뷔 판정은 빌드(build_data.py, 포털 2018~2025 출전 기록 이름 대조)가 정한 p.debut을 그대로 쓴다.
+// 데뷔 판정은 빌드(build_data.py, 포털 선수별 통산 기록)가 정한 p.debut을 그대로 쓴다.
 const PROSPECT = [["u22", "22세 이하", "만 22세 이하"], ["u20", "20세 이하", "만 20세 이하"], ["debut", "데뷔 시즌", "만 22세 이하 중 2026년에 K리그 첫 출전"]];
 function prospectTabs(id, body) {
   return `<div class="pros" data-pros="${id}"><div class="chips" role="tablist" aria-label="유망주 부문">${PROSPECT.map(([k, l], i) =>
@@ -1337,7 +1337,7 @@ function viewPlayer(view,lg,id){
   view.innerHTML=`<section class="card spotlight">
     <div class="context"><a href="${tHref(t)}">← ${esc(t.ko)}</a><span>${lg.name} · 2026</span></div>
     <div class="title-pair"><h1>${esc(p.ko)}</h1><span>${p.no?esc(p.no)+"번 · ":""}${esc(p.roleKo)} (${p.role})</span></div>
-    <p class="meta">${[known?psub(p):"",ageText(p),known&&p.height?p.height+"cm":"",p.loan,p.own?"원소속 "+p.own:"",known?p.left:""].filter(Boolean).map(esc).join(" · ")}</p>
+    <p class="meta">${[known?psub(p):"",known&&p.born&&p.born.length===10?p.born.replace(/-/g,".")+" ("+ageText(p)+")":ageText(p),known&&p.height?p.height+"cm":"",known&&p.weight?p.weight+"kg":"",p.loan,p.own?"원소속 "+p.own:"",known?p.left:""].filter(Boolean).map(esc).join(" · ")}</p>
     <div class="title-pair performance"><span>정규리그 ${r?r.apps+"경기":"미확인"}${!po&&r?" · "+minsText(p):""}</span>
     <strong data-qa="season-ga">${!r?"기록 확인 중":gk?`무실점 ${p.real.cs??"–"}경기`:`${r.g}골 ${r.a}도움`}</strong></div>
     ${gk&&r?`<p class="meta">정규리그 ${r.g}골 ${r.a}도움</p>`:""}
@@ -1772,7 +1772,7 @@ function valuePv(view) {
   </section>
   <section class="card" id="prospects" style="margin-top:16px"><div class="card-h"><h2>유망주 PV 순위</h2><span class="meta">K리그1 · K리그2 현 소속</span></div>
     ${prospectTabs("vp", k => { const l = top.filter(p => isProspect(p, k)); return l.slice(0, 20).map((p, i) => item(p, i + 1, fmt.won(p.pv), " · " + ageText(p))).join("") || `<p class="meta">해당 선수 없음</p>`; })}
-    <p class="meta">데뷔 시즌은 K리그 데이터 포털의 2018~2025 K리그1·2 출전 기록에 같은 이름이 없는 선수예요. 포털 표에 생년월일이 없어 이름으로 대조했고, 같은 이름의 다른 선수가 있어 가릴 수 없는 ${top.filter(p => p.ageYears <= 22 && p.debut === null).length}명은 넣지 않았어요.</p></section>
+    <p class="meta">데뷔 시즌은 K리그 데이터 포털의 선수별 통산 기록에서 2026년 전 K리그1·2 출장이 없는 선수예요. 선수마다 본인 기록을 열어 확인해서 같은 이름의 다른 선수와 섞이지 않아요.</p></section>
   <section class="grid g-main">
     <div class="card"><div class="card-h"><h2>${tip("pv","PV 순위")}</h2><a class="more" href="#/scout/rank?metric=pv">현 소속 선수 순위 →</a></div>
       <p class="meta">리그별 현역 기록 · 같은 금액은 공동 순위 · 동명 기록 검토 중인 선수 제외</p>
@@ -1792,7 +1792,7 @@ function valuePv(view) {
     <div class="card">
       <div class="card-h"><h2>한 줄 요약</h2></div>
       <div class="prose">
-        <p>PV는 <b>선수가 남은 계약 동안 구단에 벌어 줄 승점의 현재가치(사용가치)</b>와 <b>지금 시장에서 팔 수 있는 값(교환가치)</b>을 반씩 섞고, 23세 이하에게는 <b>성장 옵션</b>을 더한 값입니다. 기업가치 평가의 DCF와 유사 거래 배수법을 함께 쓰는 방식과 같습니다.</p>
+        <p>PV는 <b>선수가 남은 계약 동안 구단에 벌어 줄 승점의 현재가치(사용가치)</b>와 <b>지금 시장에서 팔 수 있는 값(교환가치)</b>을 반씩 섞고, 22세 이하에게는 <b>성장 옵션</b>을 더한 값입니다. 기업가치 평가의 DCF와 유사 거래 배수법을 함께 쓰는 방식과 같습니다.</p>
         <p>화면의 만 나이와 별도로 기존 평가 모형의 소수 나이를 계산에 사용합니다. 계약 연도는 나이·이적 여부·평점에 따른 추정입니다.</p>
       </div>
       <div class="formula" style="margin-top:16px">PV = 0.5 × 사용가치 + 0.5 × 교환가치 + 성장 옵션
@@ -1801,7 +1801,7 @@ function valuePv(view) {
 기여승점 = (평점 − ${pr.qRepl}) × (출전시간 ÷ 시즌 분) × 포지션 가중 × 리그 계수
           (시즌 분: K리그1 3,420분 · K리그2 2,880분 / 리그 계수: K리그1 ${pr.k} · K리그2 ${pr.kK2})
 교환가치 = 연간 기여액 × 시장 배수(나이) × 보정 배수 × 계약 계수 × 해외 이적 프리미엄 × 공격 포인트 프리미엄
-성장 옵션 = 교환가치 × 0.07 × (24 − 나이) × min(1, 출전 비중 + 0.3)   (23세 이하)</div>
+성장 옵션 = 교환가치 × 0.07 × (24 − 나이) × min(1, 출전 비중 + 0.3)   (만 22세 이하)</div>
     </div>
     <div class="card">
       <div class="card-h"><h2>계산에 쓰는 숫자</h2></div>
