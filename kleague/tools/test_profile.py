@@ -96,5 +96,20 @@ for t in B.team_out:
             if k == "debut": eq(q.get("debut"), True, f"{i} 데뷔 판정")
 eq(all(p.get("debut") is None or p["ageYears"] <= 22 for p in B.players if "debut" in p), True, "데뷔 판정은 22세 이하만")
 eq(PL["SEO-son-jeong-beom"]["debut"], True, "손정범 2026 데뷔")
-eq(PL.get("SEO-jeong-hyeon-woo", {}).get("debut"), None, "같은 이름(정현우)은 판별 불가")
+eq(PL["SEO-jeong-hyeon-woo"]["debut"], True, "정현우(2004년생) 2026 데뷔 · 광주 2019~21 기록은 2000년생 정현우")
+eq(PL["ANY-김지훈"]["debut"], False, "김지훈(2004년생) 2025 안양 출장")
+eq(PL["YGN-김진호"]["debut"], False, "김진호(2006년생) 2025 제주 출장")
+eq(sum(1 for p in B.players if p.get("ageYears") is not None and p["ageYears"] <= 22 and p.get("debut") is None), 0, "22세 이하 데뷔 판정 미확인 없음")
+eq(sum(1 for p in B.players if p.get("weight")) >= 830, True, "몸무게 기록")
+eq(PL["SEO-son-jeong-beom"]["born"], "2007-09-28", "생년월일 형식")
+
+# 올스타와 시즌 평가(2026-12-14)
+_as = B.out["allstars"]
+eq([len(_as[k]) for k in ("K1", "K2", "U22")], [3, 3, 2], "올스타 군 수")
+_ids = [c["pid"] for k in ("K1", "K2") for xi in _as[k] for c in xi]
+eq(len(_ids), len(set(_ids)), "리그 올스타 중복 없음")
+eq(all(len(xi) == 11 and sum(c["slot"] == "GK" for c in xi) == 1 for k in _as for xi in _as[k]), True, "11명 · GK 1명")
+eq(all(PL[c["pid"]]["league"] == k for k in ("K1", "K2") for xi in _as[k] for c in xi), True, "리그 올스타는 해당 리그 선수")
+eq(all(PL[c["pid"]]["ageYears"] <= 22 for xi in _as["U22"] for c in xi), True, "22세 이하 올스타 나이")
+eq(all(t.get("verdict", {}).get("tone") in ("good", "mixed", "bad") for t in B.team_out), True, "29개 구단 시즌 평가")
 print(f"PASS · team profile {ok} checks · K1 β {lg('K1')[0]['audit']['beta']:+.6f} · K2 β {lg('K2')[0]['audit']['beta']:+.6f}")

@@ -340,7 +340,7 @@ function route() {
     (sub === "pv" ? valuePv : sub==="kpv"?viewKpv:viewMarket)(view);
   } else (routes[sec] || routes.home)(view, parts[1], parts.slice(2));
   const cur = routes[sec] || sec === "k1" || sec === "k2" || sec === "scout" ? sec : "home";
-  const navSec = cur === "k1" || cur === "k2" || cur === "insight" ? "stats" : cur;
+  const navSec = cur === "k1" || cur === "k2" || cur === "insight" || cur === "allstar" ? "stats" : cur;
   document.body.dataset.sec = cur === "home" && sec === "sources" ? "sources" : cur;
   $("#data-date").textContent=cur==="insight"?"2026 시즌 리뷰 · 12.12 승강전까지":"2026 시즌 · 12.11 기준 · 12.12 연맹 대조";
   $$("#nav [data-sec]").forEach(a => a.classList.toggle("on", a.dataset.sec === navSec));
@@ -355,12 +355,12 @@ function route() {
 // ------------------------------------------------------------ 하위 메뉴 (통계는 눌러서 펼친다)
 const NAV = { cur: "home", sub: "", peek: false };
 const SUBS = {
-  stats: [["k1", "K리그1", "#/k1/teams"], ["k2", "K리그2", "#/k2/teams"], ["insight", "분석", "#/insight"]],
+  stats: [["k1", "K리그1", "#/k1/teams"], ["k2", "K리그2", "#/k2/teams"], ["allstar", "올스타", "#/allstar"], ["insight", "분석", "#/insight"]],
   value: [["market","이적료","#/value"],["pv","보유가치 PV","#/value/pv"],["kpv","조건별 KPV","#/value/kpv"]],
   scout: [["search", "검색", "#/scout/search"], ["rank", "순위", "#/scout/rank"], ["filter", "조건 검색", "#/scout/filter"], ["compare", "선수 비교", "#/scout/compare"]],
 };
 function drawSubnav() {
-  const inStats = ["k1", "k2", "insight"].includes(NAV.cur);
+  const inStats = ["k1", "k2", "insight", "allstar"].includes(NAV.cur);
   const key = NAV.peek ? "stats" : inStats ? (NAV.closed?"":"stats") : SUBS[NAV.cur] ? NAV.cur : "";
   const sn = $("#subnav"), wrap = $("#subwrap"), btn = $("#nav-stats");
   if (key) {
@@ -549,7 +549,8 @@ function teamList(box, lg){
     <div class="phone-table">${standings(lg.teams)}</div>
     <details class="all-table"><summary>승·무·패 및 득실 전체 표 · 좌우 이동</summary>
       <div class="wide-wrap" tabindex="0" role="region" aria-label="구단별 성적 · 좌우 이동">${standings(lg.teams,true)}</div>
-    </details>${seasonHighlights(lg)}<p class="meta">${lg.key==="k2"?"정규리그 32경기 · 1·2위 자동 승격, 3~6위 PO 진출":"파이널 라운드 포함"} · 2026.12.11 기준</p></section>`;
+    </details>${seasonHighlights(lg)}
+    <details class="verdicts"><summary>구단별 시즌 평가 한 줄</summary>${lg.teams.map(t=>`<a class="verdict-line ${t.verdict.tone}" href="${tHref(t)}#verdict"><span class="rank-n">${t.rank}</span><b>${esc(t.short)}</b><span>${esc(t.verdict.title)}</span></a>`).join("")}</details><p class="meta">${lg.key==="k2"?"정규리그 32경기 · 1·2위 자동 승격, 3~6위 PO 진출":"파이널 라운드 포함"} · 2026.12.11 기준</p></section>`;
   const size=matchMedia("(min-width: 901px)");
   $(".all-table",box).open=size.matches;
   const adjust=()=>{if(box.isConnected)$(".all-table",box).open=size.matches;else size.removeEventListener("change",adjust);};
@@ -1060,7 +1061,7 @@ function teamMap(box, lg, id) {
 }
 
 // 유망주: 22세 이하(2026-12-13 사용자 기준). 부문 22세 이하 · 20세 이하 · 데뷔 시즌(2026년 K리그 첫 출전).
-// 데뷔 판정은 빌드(build_data.py, 포털 2018~2025 출전 기록 이름 대조)가 정한 p.debut을 그대로 쓴다.
+// 데뷔 판정은 빌드(build_data.py, 포털 선수별 통산 기록)가 정한 p.debut을 그대로 쓴다.
 const PROSPECT = [["u22", "22세 이하", "만 22세 이하"], ["u20", "20세 이하", "만 20세 이하"], ["debut", "데뷔 시즌", "만 22세 이하 중 2026년에 K리그 첫 출전"]];
 function prospectTabs(id, body) {
   return `<div class="pros" data-pros="${id}"><div class="chips" role="tablist" aria-label="유망주 부문">${PROSPECT.map(([k, l], i) =>
@@ -1175,6 +1176,7 @@ function viewTeam(view, lg, id) {
     <p class="meta">포털 기록 · ${po?"PO 포함 ":""}${t.xgP}경기 · ${tip("xg","np-xG")}는 PK 제외 기대득점</p></div>
     <div class="links">${jumpButton("lineup","베스트 11")}${jumpButton("tactics","팀 모델")}<a class="btn sm" href="#/${lg.key}/teams/map/${id}">닮은 팀 비교</a>${jumpButton("squad","선수단")}${jumpButton("club-info","구단 정보")}<a class="btn sm" href="#/insight/fan/team/${lg.key}/${id}">내 팀 리뷰 →</a></div>
   </section>
+  ${verdictCard(t)}
   ${renderTeamProfile(t)}
   <div class="team-columns">
     <section class="card" id="squad"><div class="card-h"><h2 data-qa="roster-heading">선수단</h2>
@@ -1337,7 +1339,7 @@ function viewPlayer(view,lg,id){
   view.innerHTML=`<section class="card spotlight">
     <div class="context"><a href="${tHref(t)}">← ${esc(t.ko)}</a><span>${lg.name} · 2026</span></div>
     <div class="title-pair"><h1>${esc(p.ko)}</h1><span>${p.no?esc(p.no)+"번 · ":""}${esc(p.roleKo)} (${p.role})</span></div>
-    <p class="meta">${[known?psub(p):"",ageText(p),known&&p.height?p.height+"cm":"",p.loan,p.own?"원소속 "+p.own:"",known?p.left:""].filter(Boolean).map(esc).join(" · ")}</p>
+    <p class="meta">${[known?psub(p):"",known&&p.born&&p.born.length===10?p.born.replace(/-/g,".")+" ("+ageText(p)+")":ageText(p),known&&p.height?p.height+"cm":"",known&&p.weight?p.weight+"kg":"",p.loan,p.own?"원소속 "+p.own:"",known?p.left:""].filter(Boolean).map(esc).join(" · ")}</p>
     <div class="title-pair performance"><span>정규리그 ${r?r.apps+"경기":"미확인"}${!po&&r?" · "+minsText(p):""}</span>
     <strong data-qa="season-ga">${!r?"기록 확인 중":gk?`무실점 ${p.real.cs??"–"}경기`:`${r.g}골 ${r.a}도움`}</strong></div>
     ${gk&&r?`<p class="meta">정규리그 ${r.g}골 ${r.a}도움</p>`:""}
@@ -1772,7 +1774,7 @@ function valuePv(view) {
   </section>
   <section class="card" id="prospects" style="margin-top:16px"><div class="card-h"><h2>유망주 PV 순위</h2><span class="meta">K리그1 · K리그2 현 소속</span></div>
     ${prospectTabs("vp", k => { const l = top.filter(p => isProspect(p, k)); return l.slice(0, 20).map((p, i) => item(p, i + 1, fmt.won(p.pv), " · " + ageText(p))).join("") || `<p class="meta">해당 선수 없음</p>`; })}
-    <p class="meta">데뷔 시즌은 K리그 데이터 포털의 2018~2025 K리그1·2 출전 기록에 같은 이름이 없는 선수예요. 포털 표에 생년월일이 없어 이름으로 대조했고, 같은 이름의 다른 선수가 있어 가릴 수 없는 ${top.filter(p => p.ageYears <= 22 && p.debut === null).length}명은 넣지 않았어요.</p></section>
+    <p class="meta">데뷔 시즌은 K리그 데이터 포털의 선수별 통산 기록에서 2026년 전 K리그1·2 출장이 없는 선수예요. 선수마다 본인 기록을 열어 확인해서 같은 이름의 다른 선수와 섞이지 않아요.</p></section>
   <section class="grid g-main">
     <div class="card"><div class="card-h"><h2>${tip("pv","PV 순위")}</h2><a class="more" href="#/scout/rank?metric=pv">현 소속 선수 순위 →</a></div>
       <p class="meta">리그별 현역 기록 · 같은 금액은 공동 순위 · 동명 기록 검토 중인 선수 제외</p>
@@ -1792,7 +1794,7 @@ function valuePv(view) {
     <div class="card">
       <div class="card-h"><h2>한 줄 요약</h2></div>
       <div class="prose">
-        <p>PV는 <b>선수가 남은 계약 동안 구단에 벌어 줄 승점의 현재가치(사용가치)</b>와 <b>지금 시장에서 팔 수 있는 값(교환가치)</b>을 반씩 섞고, 23세 이하에게는 <b>성장 옵션</b>을 더한 값입니다. 기업가치 평가의 DCF와 유사 거래 배수법을 함께 쓰는 방식과 같습니다.</p>
+        <p>PV는 <b>선수가 남은 계약 동안 구단에 벌어 줄 승점의 현재가치(사용가치)</b>와 <b>지금 시장에서 팔 수 있는 값(교환가치)</b>을 반씩 섞고, 22세 이하에게는 <b>성장 옵션</b>을 더한 값입니다. 기업가치 평가의 DCF와 유사 거래 배수법을 함께 쓰는 방식과 같습니다.</p>
         <p>화면의 만 나이와 별도로 기존 평가 모형의 소수 나이를 계산에 사용합니다. 계약 연도는 나이·이적 여부·평점에 따른 추정입니다.</p>
       </div>
       <div class="formula" style="margin-top:16px">PV = 0.5 × 사용가치 + 0.5 × 교환가치 + 성장 옵션
@@ -1801,7 +1803,7 @@ function valuePv(view) {
 기여승점 = (평점 − ${pr.qRepl}) × (출전시간 ÷ 시즌 분) × 포지션 가중 × 리그 계수
           (시즌 분: K리그1 3,420분 · K리그2 2,880분 / 리그 계수: K리그1 ${pr.k} · K리그2 ${pr.kK2})
 교환가치 = 연간 기여액 × 시장 배수(나이) × 보정 배수 × 계약 계수 × 해외 이적 프리미엄 × 공격 포인트 프리미엄
-성장 옵션 = 교환가치 × 0.07 × (24 − 나이) × min(1, 출전 비중 + 0.3)   (23세 이하)</div>
+성장 옵션 = 교환가치 × 0.07 × (24 − 나이) × min(1, 출전 비중 + 0.3)   (만 22세 이하)</div>
     </div>
     <div class="card">
       <div class="card-h"><h2>계산에 쓰는 숫자</h2></div>
@@ -2190,6 +2192,50 @@ function viewKpv(view) {
   }
 }
 
+const TONE={good:"기대 이상",mixed:"엇갈림",bad:"기대 이하"};
+function verdictCard(t){
+  const v=t.verdict;
+  return `<section class="card verdict ${v.tone}" id="verdict"><div class="card-h"><h2>이번 시즌 평가</h2><span class="v-tone">${TONE[v.tone]}</span></div>
+    <p class="v-title">${esc(v.title)}</p>
+    <p class="v-expect"><b>시즌 전 기대</b>${esc(v.expect)}</p>
+    <p class="prose">${esc(v.text)}</p>
+    <p class="meta">결과 ${t.rank}위 · 승점 ${t.pts} · ${t.gf}득점 ${t.ga}실점 · 시즌 전 기대는 개막 미디어데이 예측, 2025 성적, 구단 역사와 연봉 순위 · <a class="more" href="#/sources">출처 →</a></p></section>`;
+}
+// 올스타: 리그별 1·2·3군, 22세 이하(K리그1·2 통합) 1·2군 · 선정은 빌드(tools/allstars.py)
+const AS_TABS=[["k1","K리그1","K1",3],["k2","K리그2","K2",3],["u22","22세 이하","U22",2]];
+routes.allstar=(view,tab)=>{
+  const [key,label,dk,n]=AS_TABS.find(x=>x[0]===tab)||AS_TABS[0];
+  const tier=Math.min(n,Math.max(1,+QS.get("team")||1));
+  const xi=D.allstars[dk][tier-1];
+  view.innerHTML=pageHead(view,"allstar","","2026 올스타",
+    key==="u22"?"만 22세 이하 · K리그1·2 통합 · 4-3-3":"시즌 모델 평점에 출전 비중, 팀 성적, 역할별 기록을 더해 뽑았어요 · 4-3-3")+
+    tabs(AS_TABS.map(([k,l])=>[k,l,`#/allstar/${k}`]),key)+
+    `<section class="card allstar"><div class="chips" role="tablist" aria-label="몇 군">${Array.from({length:n},(_,i)=>`<a class="chip${i+1===tier?" on":""}" href="#/allstar/${key}?team=${i+1}">${i+1}군</a>`).join("")}</div>
+    <div class="field-xi">${asLines(xi).map(line=>`<div class="xi-line">${line.map(asPlayer).join("")}</div>`).join("")}</div>
+    <div class="as-list">${xi.map(asRow).join("")}</div>
+    <details class="fold"><summary>산정 기준</summary><div class="prose">
+      <p>점수 = ${tip("q","시즌 모델 평점")} + 맥락 보정이에요. 보정값은 이 사이트가 정한 판단 기준이에요.</p>
+      <p>출전 비중이 75%보다 낮으면 모자란 만큼 빼요(50%면 −0.25). 팀 순위가 높을수록 최대 +0.15를 더해요. 공격형 선수(공격형 미드필더·윙·스트라이커)는 공격 포인트 1개당 +0.01(최대 +0.2), 중앙 미드필더는 최대 +0.1, 골키퍼와 수비수는 팀 실점이 적을수록 최대 +0.15를 더해요.</p>
+      <p>리그 올스타는 시즌 출전시간 40% 이상, 22세 이하는 25% 이상인 선수 중에서 뽑아요. 22세 이하는 두 리그를 함께 뽑기 때문에, 리그 안 표준점수로 만든 평점의 수준 차이를 맞추려고 K리그2 선수에게 0.2를 빼요.</p>
+      <p>자리마다 점수가 높은 순서로 1군부터 채워요. 미드필더 3명 중 공격형은 2명까지, 공격 3명은 스트라이커 1명을 먼저 뽑고 나머지 두 자리를 윙·스트라이커·공격형 미드필더 중에서 채워요. 공식 시상식 수상은 점수에 쓰지 않고 표시만 해요.</p></div></details></section>`;
+};
+function asLines(xi){
+  const by=s=>xi.filter(c=>c.slot===s);
+  const fb=by("FB"),cb=by("CB");
+  const front=xi.slice(8);
+  const mid=xi.slice(5,8).sort((a,b)=>"DMCMAM".indexOf(a.slot)-"DMCMAM".indexOf(b.slot));
+  const st=front.filter(c=>c.slot==="ST"),wide=front.filter(c=>c.slot!=="ST");
+  const top=st.length===1?[wide[0],st[0],wide[1]]:[...front];
+  return [top.filter(Boolean),[mid[1],mid[0],mid[2]],[fb[0],cb[0],cb[1],fb[1]],by("GK")];
+}
+function asPlayer(c){
+  const p=P[c.pid],[shirt,trim]=kits[p.team];
+  return `<a class="pl" href="${pHref(p)}" style="--shirt:${shirt};--trim:${trim}" aria-label="${c.slot} ${esc(p.ko)} · ${esc(T[p.team].short)}"><span class="jersey">${esc(p.no||c.slot)}</span><b>${esc(p.ko)}</b><small>${esc(T[p.team].short)} · ${c.slot}</small></a>`;
+}
+function asRow(c){
+  const p=P[c.pid];
+  return `<a class="as-row" href="${pHref(p)}"><span class="as-slot">${c.slot}</span><span class="as-who"><b>${esc(p.ko)}</b> <small>${esc(c.why)}</small>${c.note?`<span class="as-note">${esc(c.note)}</span>`:""}${c.awards?`<span class="as-aw">${c.awards.map(a=>`<i>${esc(a)}</i>`).join("")}</span>`:""}</span><strong class="num">${fmt.n(c.score,2)}</strong></a>`;
+}
 routes.sources=view=>{
   const ext=(url,name)=>`<a href="${url}" target="_blank" rel="noopener">${name} ↗</a>`;
   const site="https://www.kleague.com/";
@@ -2215,6 +2261,10 @@ routes.sources=view=>{
     <p>2026.12.13 개정 · 두 리그 현 소속 400분 이상을 필드와 GK로 구분합니다. 추정 출전시간은 제외합니다. 두 선수가 공유하는 지표의 차이를 모집단 표준편차로 나눈 후 제곱해 영역별 평균을 냅니다. 영역 가중 평균을 D로 둡니다.</p>
     <p>각 영역의 절반 이상, 전체의 70% 이상이면서 최소 2개가 공통일 때만 계산합니다. 스타일은 100 × exp(−0.4 × D)입니다. 필드는 공격·패스·수비, GK는 골키핑·패스의 비중이 같으며 세트피스는 선택할 수 있습니다.</p>
     <p>이적 대체에서는 같은 역할의 다른 팀 선수만 추천합니다. 기존 모델 평점과 PV의 차이로 수준 항 L = [2 × (평점 차이 / 0.25)² + (ln(1 + PV)의 차이 / 0.6)²] / 3을 구해 D에 섞습니다. L의 비중은 필드 3/52, GK 3/16입니다. 순서는 반올림 전 점수를 따릅니다.</p></section>
+    <section class="card prose"><h2>시즌 평가와 올스타</h2>
+    <p>${ext("https://www.footballist.co.kr/news/articleView.html?idxno=207192","K리그1 미디어데이 우승 예측(풋볼리스트)")} · ${ext("https://sports.khan.co.kr/article/202602251515003/","K리그1 구단별 목표(스포츠경향)")} · ${ext("https://www.mt.co.kr/sports/2026/02/25/2026022510505250637","K리그2 승격 후보(머니투데이)")} · ${ext("https://www.newsis.com/view/NISX20251130_0003422527","2025 K리그1 최종 순위(뉴시스)")} · ${ext("https://supple.kr/news/cmxd1hxgfbab3dgw0yvc3pd44","2026 시상식 수상자")}</p>
+    <p>팀 시즌 평가는 포털 성적(순위·득실·np-xG)에 시즌 전 기대(개막 미디어데이 예측과 구단 목표, 2025 성적, 2025 연봉 순위)와 구단 역사(우승 이력, 최근 강등·승격)를 겹쳐 사이트가 쓴 판단입니다. 색은 기대 이상·엇갈림·기대 이하를 뜻합니다.</p>
+    <p>올스타 선정 방식은 올스타 화면의 산정 기준에 있습니다. 시상식 수상은 선정 점수에 쓰지 않고 표시만 합니다.</p></section>
     <section class="card prose"><h2>관중과 재정</h2>
     <p>${ext(site+"record/audience.do","연맹 관중 기록")} · ${ext(site+"news_view.do?seq=93936&category=notice&orderBy=seq&viewOption=list&page=1","2025 구단별 연봉 공개표")}</p>
     <p>2026 참가팀 중 25팀의 2025 지급 총액을 씁니다. 김천은 공시 제외, 파주·용인·김해는 공개표에 행이 없습니다. 개인 연봉과 운영비는 모델 가정입니다. 좌석 점유율은 평균 관중과 경기장 좌석 수로 계산합니다.</p>
@@ -2271,7 +2321,7 @@ function searchInit() {
 }
 
 $("#nav-stats").addEventListener("click", () => {
-  if (["k1", "k2", "insight"].includes(NAV.cur)) NAV.closed=!NAV.closed;
+  if (["k1", "k2", "insight", "allstar"].includes(NAV.cur)) NAV.closed=!NAV.closed;
   else NAV.peek = !NAV.peek;
   drawSubnav();
 });

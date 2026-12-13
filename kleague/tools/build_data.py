@@ -17,6 +17,7 @@ from raw_k1 import TEAMS, PLAYERS
 from raw_lower import K2_TEAMS, K2_PLAYERS, K3_TABLE, K4_TABLE, LOWER_NOTE, K2_OFFICIAL, ATT_LEAGUE
 import portal
 import season
+import allstars
 
 TODAY = date(2026, 12, 11)
 SEASON_MIN = 38 * 90
@@ -180,23 +181,24 @@ for (_lg, _tid), _rows in portal.load_ext().items():   # 차단된 슈팅·오�
         _r.update({k: _e[k] for k in portal.EXT_COLS[3:]})
 PXG, PAP, PGK = portal.load_xg(), portal.load_ap(), portal.load_gk()
 
-def load_registry():
-    """선수목록: (구단, 이름) → 국적·생년월일·키·등번호."""
+def load_registry(fname="roster.txt"):
+    """선수목록: (구단, 이름) → 국적·생년월일·키·몸무게·등번호·포털 선수 번호."""
     reg, by_name = {}, {}
-    path = os.path.join(os.path.dirname(__file__), "portal", "roster.txt")
+    path = os.path.join(os.path.dirname(__file__), "portal", fname)
     with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-            tid, no, ko, nat, born, ht = line.split("|")
+            tid, no, ko, nat, born, ht, wt, pid = line.split("|")
             r = dict(team=tid, no=no, ko=ko, nat="KOR" if nat == "K" else nat,
-                     born=f"{born[:4]}-{born[4:6]}-{born[6:]}", height=int(ht))
+                     born=f"{born[:4]}-{born[4:6]}-{born[6:]}", height=int(ht), weight=int(wt), pid=pid)
             reg[(tid, ko)] = r
             by_name.setdefault(ko, []).append(r)
     return reg, by_name
 
 REG, REG_NAME = load_registry()
+REG_LEFT = load_registry("roster_left.txt")[0]   # 시즌 중 선수목록에서 빠진 선수(생년월일·신체 정보만 사용)
 
 def reg_of(tid, ko, no=None):
     if (tid, ko) in REG:
@@ -386,10 +388,14 @@ for key, grp in by_person.items():
                           for y in live if y["league"] != x["league"]]
 
 for p in players:
-    rg = reg_of(p["team"], p.get("pko", p["ko"]), p["_po"]["no"] if "_po" in p else None)
+    rg = reg_of(p["team"], p.get("pko", p["ko"]), p["_po"]["no"] if "_po" in p else None) \
+        or REG_LEFT.get((p["team"], p.get("pko", p["ko"])))
     if rg:
-        p["born"], p["nat"], p["height"] = rg["born"], rg["nat"], rg["height"]
+        p["born"], p["nat"], p["height"], p["weight"] = rg["born"], rg["nat"], rg["height"], rg["weight"]
+        p["_pid"] = rg["pid"]
         p["age"] = r1(age_of(rg["born"])[0])
+        _b = date.fromisoformat(rg["born"])
+        p["_ay"] = TODAY.year - _b.year - ((TODAY.month, TODAY.day) < (_b.month, _b.day))   # 만 나이
     elif p["league"] == "K1" and p.get("_born_raw"):
         age, ok = age_of(p["_born_raw"])
         p["age"] = r1(age)
@@ -696,7 +702,8 @@ def pv_of(p, calib=1.0):
     ga_prem = 1.0 if gk else 1 + min(0.4, 0.02 * (p["g"] + p["a"]))   # 공격 포인트 가시성 프리미엄
     ev = annual * mult(p["age"], gk) * calib * cf * export * ga_prem
     op = 0.0
-    if p["age"] <= 23:
+    # 성장 옵션은 만 22세 이하(유망주 기준과 같음, 2026-12-13 사용자 지정). 생년월일이 없으면 소수 나이로 판단한다.
+    if p.get("_ay", int(p["age"])) <= 22:
         sigma = min(1.0, p["min"] / SEASON_MIN_LG[lg] + 0.3)
         op = ev * 0.07 * (24 - p["age"]) * sigma
     pv = max(0.3, 0.5 * uv + 0.5 * ev + op)
@@ -752,14 +759,34 @@ def _prior():
                 out[ko] = [2000 + int(y) for y in ys.split(".") if y]
     return out
 PRIOR = _prior()
+def _careers():
+    """포털 선수별 통산 기록: 선수 번호 → 2026 이전 K리그1·2 출장이 있는 시즌 목록."""
+    out = {}
+    with open(os.path.join(os.path.dirname(__file__), "portal", "careers_u22.txt"), encoding="utf-8") as f:
+        for line in f:
+            if line.strip() and not line.startswith("#"):
+                pid, ko, born, rows = line.rstrip("\n").split("|")
+                yrs = set()
+                for r in filter(None, rows.split(";")):
+                    y, _team, k1, k2 = r.split(":")
+                    if int(y) < 2026 and (k1 != "-" or k2 != "-"):
+                        yrs.add(int(y))
+                out[pid] = dict(ko=ko, born=born, prior=sorted(yrs))
+    return out
+CAREER = _careers()
 for p in players:
     if p.get("ageYears") is None or p["ageYears"] > PROSPECT_AGE:
         continue
+    c = CAREER.get(p.get("_pid"))
+    if c:
+        # 포털 선수 번호로 연 본인 통산 기록이므로 같은 이름의 다른 선수와 섞이지 않는다.
+        assert c["ko"] == p.get("pko", p["ko"]) and c["born"] == p["born"], (p["id"], c)
+        p["debut"] = not c["prior"]
+        continue
+    # 현재 선수목록에 없는 선수(시즌 중 떠남)는 선수 번호가 없어 이름으로 대조한다.
     by = int(p["born"][:4])
-    # 만 16세 전 연도의 같은 이름 기록은 다른 선수다. 포털 표에 생년월일이 없어 이름으로 대조한다.
     yrs = [y for y in PRIOR.get(p["ko"], []) if y - by >= 16]
     namesake = any(q["ko"] == p["ko"] and q.get("born") != p.get("born") for q in players)
-    # True: 2018~2025 K리그1·2 출전 없음(2026 데뷔). None: 같은 이름 선수가 있어 판별 불가.
     p["debut"] = True if not yrs else None if namesake else False
 
 # 포털 기록 팀 합계(90분 이상 출전 선수 합)
@@ -944,6 +971,11 @@ assert max(LG_T["K1"], key=lambda x: x["d"])["id"] == "GIM"
 assert sorted((x["d"], x["id"]) for x in LG_T["K1"])[-2:] == [(16, "GWN"), (20, "GIM")]
 assert max(LG_T["K1"], key=lambda x: x["ga"])["id"] == "GWJ"
 assert len([x for x in team_out if x.get("pay")]) == 25
+from season_verdict import VERDICT
+assert set(VERDICT) == {x["id"] for x in team_out}
+for x in team_out:
+    tone, title, expect, text = VERDICT[x["id"]]
+    x["verdict"] = dict(tone=tone, title=title, expect=expect, text=text)
 assert all(len({v["pid"] for v in x["xi"]}) == 11 for x in team_out)
 
 def lower(rows, lg):
@@ -957,6 +989,7 @@ out = {
                "xgScale": r2(XG_SCALE), "mult": MULT, "growth": AGE_GROWTH, "cf": CONTRACT_F, "roleW": ROLE_W},
     "metrics": METRICS, "gkMetrics": GK_METRICS,
     "teams": team_out,
+    "allstars": allstars.build(players, team_out),
     "players": [player_pub(p) for p in players],
     "k3": lower(K3_TABLE, "K3"), "k4": lower(K4_TABLE, "K4"),
     "lowerNote": {"k3": LOWER_NOTE["K3"], "k4": LOWER_NOTE["K4"]},
