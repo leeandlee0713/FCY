@@ -578,7 +578,7 @@ const GM_F = [ // 키, 이름, 국면, 단위, 소수
   ["shotpass", "패스 100회당 슈팅", "prog", "", 2], ["aerial", "공중 경합 비중", "prog", "%", 1],
   ["crossdep", "공격지역 패스 대비 크로스", "route", "%", 1], ["wide", "측면(풀백·윙어) 키패스 비중", "route", "%", 1],
   ["drib", "패스 100회당 드리블", "route", "", 2], ["box", "박스 안 슈팅 비중", "route", "%", 1],
-  ["intens", "수비 행동(점유율 보정)", "def", "회", 1], ["deep", "걷어내기·블록 비중", "def", "%", 1], ["height", "전방 수비 가담 지수", "def", "", 1],
+  ["intens", "점유율 보정 수비 행동", "def", "회", 1], ["deep", "걷어내기·블록 비중", "def", "%", 1], ["height", "비수비수 수비 행동 지수", "def", "", 1],
 ];
 const GM_W = GM_F.map(f => 1 / GM_F.filter(g => g[2] === f[2]).length);
 const GM_CACHE = {};
@@ -599,7 +599,7 @@ const gmZ = (lg, t, k) => gmSpace(lg).z[t.id][GM_F.findIndex(f => f[0] === k)];
 const RADAR_ALL = [
   ["build", "짧은 빌드업", ["pass", "acc", "-gklong"]], ["prog", "직선 전진", ["long", "fwd", "tilt", "shotpass"]],
   ["crossdep", "크로스", ["crossdep"]], ["wide", "측면 창출", ["wide"]], ["drib", "드리블", ["drib"]], ["box", "박스 안 슈팅", ["box"]],
-  ["defi", "수비 강도", ["intens", "-deep"]], ["height", "전방 수비 가담", ["height"]],
+  ["defi", "수비 행동", ["intens", "-deep"]], ["height", "비수비수 수비", ["height"]],
 ];
 const RADAR = { k1: RADAR_ALL, k2: RADAR_ALL };
 const radarVal = (lg, t, ks) => ks.reduce((s, k) => s + (k[0] === "-" ? -gmZ(lg, t, k.slice(1)) : gmZ(lg, t, k)), 0) / ks.length;
@@ -730,16 +730,16 @@ const GI_ITEM = {
   poss: ["점유율", t => t.poss], pass: ["경기당 패스", t => t.gm.pass], acc: ["패스 성공률", t => t.gm.acc], back: ["후방 패스 비중", t => t.gm.back],
   long: ["롱패스 비중", t => t.gm.long], gklong: ["GK 롱패스 비중", t => t.gm.gklong], aerial: ["공중 경합 비중", t => t.gm.aerial],
   fwd: ["전방 패스 비중", t => t.gm.fwd], tilt: ["공격지역 패스 비중", t => t.gm.tilt], shotpass: ["패스 100회당 슈팅", t => t.gm.shotpass],
-  drib: ["패스 100회당 드리블", t => t.gm.drib], intens: ["수비 강도", t => t.gm.intens], height: ["전방 수비 가담", t => t.gm.height],
+  drib: ["패스 100회당 드리블", t => t.gm.drib], intens: ["점유율 보정 수비 행동", t => t.gm.intens], height: ["비수비수 수비 행동 지수", t => t.gm.height],
   deep: ["걷어내기·블록 비중", t => t.gm.deep], shots: ["경기당 슈팅", t => t.style.shots], xg: ["np-xG/90", t => t.xg90],
   press: ["경기당 볼 탈취", t => t.style.press],
 };
 const GI = {
-  act: { n: "능동 · 수동", lo: "수동형", hi: "능동형", d: "공을 쥐고, 상대 진영을 차지하고, 앞에서부터 적극적으로 되찾는 정도",
+  act: { n: "능동 · 수동", lo: "수동형", hi: "능동형", d: "점유율, 공격지역 패스, 수비 행동 기록이 많고 롱패스가 적은 정도",
     items: [["poss", 1], ["tilt", 1], ["intens", 1], ["height", 1], ["long", -1]] },
   own: { n: "소유 · 비소유", lo: "비소유", hi: "소유", d: "공을 오래 갖는 정도", items: [["poss", 1], ["acc", 1]] },
   pass: { n: "숏패스 · 다이렉트", lo: "숏패스", hi: "다이렉트", d: "짧게 연결하는가, 길고 곧게 보내는가", items: [["long", 1], ["aerial", 1], ["fwd", 1]] },
-  tempo: { n: "템포", lo: "낮은 템포", hi: "높은 템포", d: "적은 패스로 빨리 전진·마무리하고, 공을 잃으면 곧바로 되찾으려는 정도",
+  tempo: { n: "템포", lo: "낮은 템포", hi: "높은 템포", d: "패스 대비 슈팅·드리블과 볼 탈취 기록이 많고 경기당 패스가 적은 정도. 실제 속도는 알 수 없음",
     items: [["shotpass", 1], ["drib", 1], ["press", 1], ["pass", -1]] },
 };
 const GI_CACHE = {};
@@ -758,15 +758,15 @@ const MAP_MODES = [
   ["pca", "종합 분석"],
   ["gi", "직접 설정"],
   ["poss", "점유와 전진", { x: t => t.poss, y: t => t.gm.tilt, xl: ["점유율 낮음", "점유율 높음"], yl: ["공격지역 패스 적음", "공격지역 패스 많음"],
-    q: ["저점유 · 전방 직행", "고점유 · 전방 장악", "저점유 · 후방 대기", "고점유 · 후방 순환"], fx: v => `${fmt.n(v, 1)}%`, fy: v => `${fmt.n(v, 1)}%`, xn: "점유율", yn: "공격지역 패스 비중" }],
-  ["press", "수비 성향", { x: t => t.gm.intens, y: t => t.gm.height, xl: ["수비 강도 낮음", "수비 강도 높음"], yl: ["수비 라인 중심", "전방부터 가담"],
-    q: ["낮은 강도 · 전방 가담", "전방 압박형", "낮은 블록형", "후방 강수비형"], fx: v => `${fmt.n(v, 1)}회`, fy: v => fmt.n(v, 1), xn: "수비 행동(점유율 보정)", yn: "전방 수비 가담 지수" }],
+    q: ["점유율 낮음 · 공격지역 패스 많음", "점유율 높음 · 공격지역 패스 많음", "점유율 낮음 · 공격지역 패스 적음", "점유율 높음 · 공격지역 패스 적음"], fx: v => `${fmt.n(v, 1)}%`, fy: v => `${fmt.n(v, 1)}%`, xn: "점유율", yn: "공격지역 패스 비중" }],
+  ["press", "수비 기록", { x: t => t.gm.intens, y: t => t.gm.height, xl: ["수비 행동 적음", "수비 행동 많음"], yl: ["수비수 기록 비중 큼", "비수비수 기록 비중 큼"],
+    q: ["수비 행동 적음 · 비수비수 비중 큼", "수비 행동 많음 · 비수비수 비중 큼", "수비 행동 적음 · 수비수 비중 큼", "수비 행동 많음 · 수비수 비중 큼"], fx: v => `${fmt.n(v, 1)}회`, fy: v => fmt.n(v, 1), xn: "점유율 보정 수비 행동", yn: "비수비수 수비 행동 지수" }],
   ["xg", "공격과 실점", { x: t => t.xg90, y: t => -t.ga / t.p, xl: ["np-xG 낮음", "np-xG 높음"], yl: ["실점 많음", "실점 적음"],
     q: ["수비 우위형", "공수 우위", "공수 열세", "공격 우위형"], fx: v => fmt.n(v, 2), fy: v => fmt.n(-v, 2), xn: "np-xG (90분당)", yn: "경기당 실점" }],
 ];
 const GM_SHORT = { pass: "패스", acc: "패스 성공", gklong: "GK 롱킥", back: "후방 패스", long: "롱패스", fwd: "전방 패스", tilt: "공격지역 패스",
-  shotpass: "슈팅 전환", aerial: "공중 경합", crossdep: "크로스", wide: "측면 창출", drib: "드리블", box: "박스 슈팅", intens: "수비 강도",
-  deep: "걷어내기", height: "전방 수비" };
+  shotpass: "슈팅 전환", aerial: "공중 경합", crossdep: "크로스", wide: "측면 창출", drib: "드리블", box: "박스 슈팅", intens: "수비 행동",
+  deep: "걷어내기", height: "비수비수 수비" };
 
 function gmScatter({ pts, sel, cmp, near, sims, axisL, quad, cx, cy, w = 760, hgt = 480 }) {
   const pad = { l: 26, r: 26, t: 46, b: 46 };
@@ -830,10 +830,10 @@ function gmScatter({ pts, sel, cmp, near, sims, axisL, quad, cx, cy, w = 760, hg
 
 // 선택한 팀이 지금 지도 기준(두 축)에서 어디에 있는지 풀어 쓴 설명
 const MAP_MEAN = {
-  poss: ["공은 덜 갖지만, 잡으면 상대 진영으로 빨리 넘어가는 유형이에요.", "공을 오래 갖고 상대 진영에서 패스를 많이 돌려요. 경기를 주도하는 유형이에요.",
-    "공을 덜 갖고 상대 진영 패스도 적어요. 내려서서 기다렸다가 역습하는 유형에 가까워요.", "공은 오래 갖지만 주로 자기 진영에서 돌려요. 점유가 상대 진영 진입으로 이어지는 몫은 작은 편이에요."],
-  press: ["수비 행동 자체는 적지만, 그 몫은 공격수와 미드필더 쪽에 많아요.", "수비 행동이 많고 공격수와 미드필더도 많이 가담해요. 앞에서부터 빼앗으려는 유형이에요.",
-    "수비 행동이 적고 주로 수비수들이 막아요. 내려서서 버티는 유형이에요.", "수비 행동은 많지만 주로 수비수들이 해요. 뒤에서 강하게 끊는 유형이에요."],
+  poss: ["공은 덜 갖지만, 성공한 패스 중 공격지역 패스 비율은 높은 편이에요.", "공을 오래 갖고, 성공한 패스 중 공격지역 패스 비율도 높은 편이에요.",
+    "공을 덜 갖고, 공격지역 패스 비율도 낮은 편이에요.", "공은 오래 갖지만, 공격지역 패스 비율은 낮은 편이에요."],
+  press: ["수비 행동은 적은 편이고, 그중 수비수가 아닌 선수의 기록 비중이 커요.", "수비 행동이 많은 편이고, 수비수가 아닌 선수의 기록 비중도 커요.",
+    "수비 행동은 적은 편이고, 기록이 주로 수비수에게 몰려 있어요.", "수비 행동이 많은 편이고, 기록이 주로 수비수에게 몰려 있어요."],
   xg: ["득점 기회는 리그 평균보다 적게 만들지만 실점이 적어요.", "좋은 득점 기회를 많이 만들고 실점도 적어요.",
     "득점 기회는 적게 만들고 실점은 많아요.", "득점 기회는 많이 만들지만 실점도 많아요."],
 };
@@ -948,7 +948,7 @@ function teamMap(box, lg, id) {
       cx = xy.reduce((s, p) => s + p[0], 0) / xy.length; cy = xy.reduce((s, p) => s + p[1], 0) / xy.length;
       axisL = { r: m.xl[1], l: m.xl[0], t: m.yl[1], b: m.yl[0], xn: m.xn, yn: m.yn };
       quad = m.q;
-      note = `가로축 ${m.xn}, 세로축 ${m.yn}. 십자선은 리그 평균(${m.fx(cx)}, ${m.fy(cy)})입니다.${S.mode === "press" ? " 이벤트 위치 데이터가 없어 PPDA·수비 라인 높이 대신 공식 기록으로 계산한 수비 강도와 전방 수비 가담 지수를 씁니다." : ""} 유사도 배지는 16개 게임모델 지표 전체로 계산합니다.`;
+      note = `가로축 ${m.xn}, 세로축 ${m.yn}. 십자선은 리그 평균(${m.fx(cx)}, ${m.fy(cy)})입니다.${S.mode === "press" ? " 위치 데이터가 없어 압박 높이나 수비 라인은 알 수 없습니다. 두 축은 기록 횟수와 비중일 뿐이며 수비 실력을 뜻하지 않습니다." : ""} 유사도 배지는 16개 게임모델 지표 전체로 계산합니다.`;
     }
     const pts = lg.teams.map((t, i) => ({ id: t.id, x: xy[i][0], y: xy[i][1], c: t.color, label: t.short, r: t.id === t0.id ? 9 : t.id === S.cmp ? 8 : 7,
       dim: t.id !== t0.id && t.id !== S.cmp && !near.includes(t.id) }));
@@ -1059,6 +1059,54 @@ function teamMap(box, lg, id) {
   window.addEventListener("hashchange",()=>observer.disconnect(),{once:true});
 }
 
+// 팀 기록 한눈에: 빌드(tools/team_profile.py)가 만든 teamProfile을 그대로 보여 준다. JS에서 다시 분류하지 않는다.
+const TP_METRICS = [
+  ["poss", "점유율", "%", "경기에서 우리 팀이 공을 갖고 있던 시간의 비율이에요."],
+  ["actions50", "점유율 보정 수비 행동", "회", "경기당 태클 시도·인터셉트·차단 횟수를 더한 뒤, 점유율 50%를 기준으로 보정했어요."],
+  ["pass50", "점유율 보정 패스 시도", "회", "점유율을 50%로 맞춰 계산한 경기당 패스 시도 횟수예요."],
+  ["gkLongPct", "골키퍼 롱패스 비중", "%", "골키퍼의 전체 패스 시도 중 롱패스의 비율이에요. 골킥만 센 값은 아니에요."],
+  ["thirdPct", "공격지역 패스 비중", "%", "성공한 패스 중 공격지역에서 성공한 패스의 비율이에요."],
+  ["boxPct", "박스 안 슈팅 비중", "%", "전체 슈팅 중 페널티 지역 안에서 시도한 비율이에요."],
+  ["thirdPG", "경기당 공격지역 패스 성공", "회", "공격지역에서 성공한 패스 수를 경기 수로 나눴어요."],
+  ["boxPG", "경기당 박스 안 슈팅", "회", "페널티 지역 안에서 시도한 슈팅 수를 경기 수로 나눴어요."],
+  ["forwardPct", "전방 패스 비중", "%", "성공한 패스 중 앞으로 보낸 패스의 비율이에요."],
+  ["longPct", "롱패스 비중", "%", "전체 패스 시도 중 롱패스의 비율이에요."],
+  ["passesPerShot", "슈팅 1회당 패스 시도", "회", "전체 패스 시도 횟수를 전체 슈팅 수로 나눴어요. 한 번의 공격에서 나온 패스 수와는 달라요."],
+  ["recoverySumPG", "경기당 볼 획득·태클 성공·인터셉트 합계", "회", "세 기록을 더했어요. 같은 장면이 두 번 이상 잡힐 수 있어요."],
+];
+function renderTeamProfile(t) {
+  const p = t.teamProfile;
+  if (!p || p.version !== "kl-team-2026-v1" || p.league !== t.league)
+    return `<section class="card klp"><p>팀 기록을 확인할 수 없어요.</p></section>`;
+  const a = p.audit || {};
+  const val = (x, u, d = 1) => Number.isFinite(x) ? x.toFixed(d) + u : "자료 없음";
+  const metric = ([k, n, u]) => {
+    const note = k === "poss" ? "리그 평균 " + val(a.meanPoss, u, 2)
+      : k === "actions50" ? "리그 평균 " + val(a.meanActions50, u)
+      : k === "thirdPct" ? "경기당 성공 " + val(p.thirdPG, "회")
+      : k === "boxPct" ? "경기당 시도 " + val(p.boxPG, "회") : "";
+    return `<div><dt>${esc(n)}</dt><dd class="v">${val(p[k], u, k === "poss" ? 2 : 1)}</dd>${note ? `<dd class="meta">${esc(note)}</dd>` : ""}</div>`;
+  };
+  const scope = p.league === "K2"
+    ? "서울E·대구는 34경기, 화성·부산은 33경기로 플레이오프를 포함했어요. 다른 팀은 정규리그 32경기 기준이에요."
+    : "K리그1은 38경기 기준이에요.";
+  return `<section class="card klp" aria-labelledby="klp-h">
+    <div class="card-h"><h2 id="klp-h">팀 기록 한눈에</h2></div>
+    <p class="meta">2026시즌 · ${esc(p.league)} · ${esc(p.games)}경기${p.po ? " · 플레이오프 포함(정규리그 전용 기록 아님)" : ""} · 90분 이상 출전 선수 기록 기준</p>
+    <h3>점유율 ${esc(p.posLabel)} · 수비 행동 ${esc(p.actLabel)}</h3>
+    <p>${esc(p.description)}${p.nearBoundary ? " 평균권 경계에 가까운 기록이 있어요." : ""}</p>
+    <dl>${TP_METRICS.slice(0, 6).map(metric).join("")}</dl>
+    <p class="meta">수비 행동은 점유율 50%를 기준으로 보정했어요. 횟수만으로 압박 위치나 수비 실력까지 알 수는 없어요.</p>
+    <details><summary>기록 더 보기와 계산 기준</summary>
+      <dl>${TP_METRICS.slice(8).map(metric).join("")}</dl>
+      <p>${scope}</p>
+      <p>같은 리그의 모든 구단을 한 팀씩 똑같이 반영했어요. 리그 평균과의 차이가 표준편차의 0.3배보다 작으면 평균권이에요. 0.2배와 0.4배로 기준을 바꿔 결과가 달라지는 팀은 따로 안내해요. 0.3은 이 사이트의 표시 기준일 뿐, 팀의 우열을 뜻하지 않아요.</p>
+      <p>수비 행동은 리그 안에서 점유율과 기록 횟수가 보인 관계를 반영해 보정했어요. 패스 시도는 점유율에 비례한다고 가정해 환산했어요.</p>
+      <p>같은 조합의 팀이라도 패스 선택이나 슈팅 방식까지 같다는 뜻은 아니에요.</p>
+      ${TP_METRICS.map(([, name, , tip]) => `<p><b>${esc(name)}</b>　${esc(tip)}</p>`).join("")}
+    </details></section>`;
+}
+
 // 구조: 포메이션별 선발 횟수(정규리그, 경기센터 라인업). 다섯 개까지 보이고 나머지는 한 줄로 묶는다.
 function formUse(t) {
   const tot = t.forms.reduce((a, f) => a + f[1], 0), top = t.forms.slice(0, 5), rest = t.forms.slice(5);
@@ -1096,9 +1144,6 @@ function viewTeam(view, lg, id) {
   });
   const occ = t.occ != null ? t.occ : t.att && t.cap ? t.att / t.cap * 100 : null;
   document.title=t.ko+" · K리그 컬러스";
-  const desc={SEO:"측면에서 기회를 만들고 박스 안에서 마무리했다.",GWN:"중앙을 좁혀 지키고 김대원의 세트피스로 기회를 만들었다.",ULS:"이동경이 빠르게 공격을 이어 주고 야고가 마무리했다.",GWJ:"후방에서 짧은 패스로 풀어 갔지만 76골을 내줬다."};
-  const attack={"박스 안 마무리":"페널티 박스 안까지 공을 가져가 슈팅했다.","측면 창출":"측면에서 동료에게 슈팅 기회를 만들어 줬다.","중앙 창출":"중앙에서 슈팅 기회를 만들었다.","드리블 돌파":"드리블로 수비를 벗겨내며 전진했다.","중거리 슈팅":"박스 밖에서도 자주 슈팅을 시도했다.","크로스 루트":"측면에서 크로스로 박스 안을 공략했다."};
-  const summary=desc[id]||attack[t.gmTags[2].v.split(" · ")[0]]||"특정 공격 경로에 치우치지 않고 기회를 만들었다.";
   const proof=t.gmTags[2].v.split(" · ")[0];
   const support={"크로스 루트":["크로스 비중","crossdep"],"측면 창출":["측면 키패스 비중","wide"],"드리블 돌파":["패스 100회당 드리블","drib"],"중앙 창출":["측면 키패스 비중","wide"]}[proof]||["박스 안 슈팅 비중","box"];
   const po=t.p!==t.xgP;
@@ -1109,11 +1154,11 @@ function viewTeam(view, lg, id) {
     <div class="title-pair"><h1>${esc(t.ko)}</h1><strong>${t.rank}위 · ${t.pts}점</strong></div>
     <p>${t.p}경기　${t.w}승 ${t.d}무 ${t.l}패　·　${t.gf}득점 ${t.ga}실점 (${fmt.sgn(t.gf-t.ga)})</p>
     <p class="meta">${esc(t.manager)} 감독 · ${tip("shape",t.form)} ${t.note?" · "+esc(t.note):""}</p>
-    <div class="lead">${summary}</div>
     <div class="team-highlights">${proofs([["볼 점유율",fmt.n(t.poss,1)+"%"],[support[0],fmt.n(t.gm[support[1]],1)+(support[1]==="drib"?"회":"%")],["시즌 np-xG",fmt.n(t.xg,2)]])}
     <p class="meta">포털 기록 · ${po?"PO 포함 ":""}${t.xgP}경기 · ${tip("xg","np-xG")}는 PK 제외 기대득점</p></div>
     <div class="links">${jumpButton("lineup","베스트 11")}${jumpButton("tactics","팀 모델")}<a class="btn sm" href="#/${lg.key}/teams/map/${id}">닮은 팀 비교</a>${jumpButton("squad","선수단")}${jumpButton("club-info","구단 정보")}<a class="btn sm" href="#/insight/fan/team/${lg.key}/${id}">내 팀 리뷰 →</a></div>
   </section>
+  ${renderTeamProfile(t)}
   <div class="team-columns">
     <section class="card" id="squad"><div class="card-h"><h2 data-qa="roster-heading">선수단</h2>
       <select aria-label="선수단 정렬" id="roster-sort">${[["clubMin","구단 출전시간"],["apps","경기 수"],["g","득점"],["a","도움"],["q","시즌 모델 평점"],["pv","시즌 PV"]].map(([k,l])=>selOpt(k,l,S.sort)).join("")}</select></div>
@@ -1125,7 +1170,7 @@ function viewTeam(view, lg, id) {
       ${lineupCard(t,po)}
         <details><summary>핵심 선수와 유망주</summary><p class="meta">시즌 ${tip("q","모델 평점")}에서 6.5를 뺀 값 × 구단 출전시간</p>${shortList(t.key)}
         <p class="meta">24세 이하 · 구단 300분 이상 · ${tip("pv","PV")}순</p>${shortList(t.prospects)||"해당 선수 없음"}</details></section>
-      <details id="tactics" class="card reveal"><summary>팀 모델 · 전술 기록 18개</summary>
+      <details id="tactics" class="card reveal"><summary>팀 모델 · 전술 기록 ${styleRows.length}개</summary>
         <h3>${esc(t.model)}</h3>
         <div class="brief"><h4>팀 스타일 30초 요약</h4><p>${t.brief.map(esc).join(" ")}</p></div>
         <p class="prose">${esc(t.lineup.note)}</p>

@@ -234,3 +234,16 @@ body[data-club] .top:after{background:linear-gradient(90deg,var(--shirt) 75%,var
 .map-explain .map-quad{font-size:19px;font-weight:650;margin:2px 0 6px}
 .map-explain>p{line-height:1.7}
 .map-explain p.meta{margin:6px 0 4px}
+
+/* 팀 기록 한눈에 */
+.klp{min-width:0;word-break:keep-all;overflow-wrap:anywhere;margin-top:16px}
+.klp h3{font-size:19px;font-weight:650;margin:12px 0 4px}
+.klp dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr));gap:8px;margin:16px 0}
+.klp dl>div{padding:12px;border:1px solid var(--line-2);border-radius:12px;min-width:0}
+.klp dt,.klp dd{margin:0;line-height:1.55}
+.klp dt{font-size:14px;color:var(--t2)}
+.klp dd.v{font-size:21px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--t1)}
+.klp .meta{font-size:13px;line-height:1.6}
+.klp summary{cursor:pointer;padding:10px 0}
+.klp summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.klp p{line-height:1.65}

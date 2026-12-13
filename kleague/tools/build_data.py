@@ -747,6 +747,10 @@ def team_sum(tid, lg):
     return {k: sum(r[k] for r in rows) for k in portal.COLS[3:]}
 
 TS = {tid: team_sum(tid, t["league"]) for tid, t in teams.items()}
+# 팀 기록 한눈에: 구단별 포털 누계 → 점유율·점유율 보정 수비 행동 두 축 유형(tools/team_profile.py)
+from team_profile import from_build
+for team_id, profile in from_build(teams, TS, PORTAL).items():
+    teams[team_id]["teamProfile"] = profile
 for tid, t in teams.items():
     s_ = TS[tid]
     t["_shotxg"] = (0.11 * s_["pash"] + 0.035 * (s_["sh"] - s_["pash"])) * XG_SCALE
@@ -779,7 +783,7 @@ GM_DEF = [  # 키, 국면, 설명
     ("shotpass", "prog", "패스 100회당 슈팅"), ("aerial", "prog", "공중 경합 비중"),
     ("crossdep", "route", "공격지역 패스 대비 크로스"), ("wide", "route", "측면(풀백·윙어) 키패스 비중"),
     ("drib", "route", "패스 100회당 드리블"), ("box", "route", "박스 안 슈팅 비중"),
-    ("intens", "def", "수비 행동(점유율 보정)"), ("deep", "def", "걷어내기·블록 비중"), ("height", "def", "전방 수비 가담 지수"),
+    ("intens", "def", "수비 행동(점유율 보정)"), ("deep", "def", "걷어내기·블록 비중"), ("height", "def", "비수비수 수비 행동 지수"),
 ]
 import lineups
 
@@ -801,7 +805,7 @@ def gm_of(tid):
     nd = [p for p in out if gm_line(p) not in ("CB", "FB")]
     forms, back3, two = lineups.usage(tid)
     t["forms"] = forms
-    # 전방 수비 가담: 수비수 아닌 선수의 분당 수비 행동 ÷ 필드 선수 전체의 분당 수비 행동 × 100 (포메이션 영향 제거)
+    # 비수비수 수비 행동 지수(위치가 아니다): 수비수 아닌 선수의 분당 수비 행동 ÷ 필드 선수 전체의 분당 수비 행동 × 100 (포메이션 영향 제거)
     height = (sum(act(p) for p in nd) / max(sum(p["min"] for p in nd), 1)) / (sum(act(p) for p in out) / m_out) * 100
     return {
         "pass": r1(pa / g), "acc": r1(ps / pa * 100),
@@ -810,22 +814,13 @@ def gm_of(tid):
         "shotpass": r2(S("sh") / pa * 100), "aerial": r1(S("aea") / max(S("aea") + S("gda"), 1) * 100),
         "crossdep": r1(S("cra") / max(S("ftp"), 1) * 100), "wide": r1(S("kp", {"FB", "W"}) / max(S("kp"), 1) * 100),
         "drib": r2(S("dra") / pa * 100), "box": r1(S("pash") / max(S("sh"), 1) * 100),
-        # 우선 경기당 횟수를 넣고, 아래에서 리그 회귀로 점유율 효과만 뺀다
-        "intens": da / g,
+        # 점유율 보정 수비 행동: team_profile.actions50 하나만 쓴다(계산식이 두 곳에 생기지 않게)
+        "intens": r1(t["teamProfile"]["actions50"]),
         "deep": r1((S("clr") + S("blk")) / max(S("clr") + S("blk") + da, 1) * 100), "height": r1(height),
     }
 
 for t in teams.values():
     t["_gm"] = gm_of(t["id"])
-# 수비 행동의 점유율 보정. 예전에는 상대 점유 시간으로 나눴는데(×50÷(100−점유율)), 경기당 횟수는 팀 간 차이가 작아
-# 보정값이 점유율과 거의 같이 움직였다(상관 K1 0.88, K2 0.76). 리그 안에서 횟수를 점유율에 회귀시켜
-# 기울기만큼만 빼고 점유율 50% 기준으로 맞춘다. 보정 뒤 점유율과의 상관은 0이다.
-for lst in LG_T.values():
-    xs = [x["poss"] for x in lst]; ys = [x["_gm"]["intens"] for x in lst]
-    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
-    slope = sum((a - mx) * (b - my) for a, b in zip(xs, ys)) / sum((a - mx) ** 2 for a in xs)
-    for x in lst:
-        x["_gm"]["intens"] = r1(x["_gm"]["intens"] - slope * (x["poss"] - 50))
 for lg, lst in LG_T.items():
     for k, _, _ in GM_DEF:
         v = [x["_gm"][k] for x in lst]
@@ -849,8 +844,9 @@ def gm_profile(t):
     rt = [n for v, n in routes if v > .5][:2]
     tags.append(("route", " · ".join(rt) if rt else "특정 루트에 치우치지 않음", ""))
     d = avg("intens", "-deep")
-    tags.append(("def", "적극적 볼 탈취" if d > .5 else "낮은 블록 · 걷어내기" if d < -.5 else "중간 강도 수비",
-                 "전방부터 수비 가담" if z["height"] > .5 else "수비 라인 중심 수비" if z["height"] < -.5 else ""))
+    # 기록 이름 그대로 쓴다. 압박 높이·수비 라인 같은 위치 표현으로 바꾸지 않는다(위치 데이터 없음).
+    tags.append(("def", "수비 행동 많음" if d > .5 else "걷어내기·블록 많음" if d < -.5 else "수비 행동 평균권",
+                 "비수비수 수비 행동 많음" if z["height"] > .5 else "비수비수 수비 행동 적음" if z["height"] < -.5 else ""))
     back3 = t["form"][0] in "35"
     tags.append(("shape", f"{t['form']} · {'스리백' if back3 else '포백'}",
                  " · ".join(f"{f} {n}회" for f, n in t["forms"][:4])))
@@ -876,12 +872,12 @@ def gm_brief(t, lgteams):
     ro = (f"득점 기회는 주로 {josa(parts[0], '과', '와')} {parts[1]}에서 나와요." if len(parts) == 2
           else f"득점 기회는 주로 {parts[0]}에서 나와요." if parts
           else "득점 기회는 한 가지 길에 기대지 않고 여러 방법으로 만들어요.")
-    d = {"적극적 볼 탈취": "수비할 때는 물러서지 않고 공을 빼앗으러 나가",
-         "낮은 블록 · 걷어내기": "수비할 때는 자기 골문 앞에 내려서서 막고 걷어내",
-         }.get(tags["def"], "수비는 앞에서 압박할 때와 내려설 때를 섞")
-    if z["height"] > .5: d += "고, 공격수와 미드필더도 수비에 많이 가담해요."
-    elif z["height"] < -.5: d += "고, 공을 끊는 일은 주로 수비수들이 맡아요."
-    else: d += "요." if d.endswith(("가", "내")) else "어요."
+    d = {"수비 행동 많음": "수비에서는 태클·인터셉트·차단 기록이 점유율을 감안해도 많은 편이",
+         "걷어내기·블록 많음": "수비에서는 공을 끊는 기록보다 걷어내기·블록 기록의 비중이 큰 편이",
+         }.get(tags["def"], "수비 행동 기록은 리그 평균에 가까운 편이")
+    if z["height"] > .5: d += "고, 수비수가 아닌 선수들의 수비 행동 비중도 높아요."
+    elif z["height"] < -.5: d += "고, 그 기록은 수비수에게 많이 몰려 있어요."
+    else: d += "에요."
     f, c = t["forms"][0]; tot = sum(x[1] for x in t["forms"])
     if c / tot < .3:
         end = f"진형은 하나로 고정하지 않고 {len(t['forms'])}가지를 번갈아 썼고({f}도 {tot}경기 중 {c}번)"
@@ -893,7 +889,7 @@ def gm_brief(t, lgteams):
 
 GM_NAME = {"짧은 패스 빌드업": "점유", "롱킥 위주 빌드업": "롱볼", "빠른 직선 전진": "직선 전개", "점진적 순환 전진": "순환 점유",
            "크로스 루트": "크로스", "측면 창출": "측면 공략", "중앙 창출": "중앙 공략", "드리블 돌파": "드리블 돌파",
-           "박스 안 마무리": "박스 침투", "중거리 슈팅": "중거리", "적극적 볼 탈취": "볼 탈취", "낮은 블록 · 걷어내기": "낮은 블록"}
+           "박스 안 마무리": "박스 침투", "중거리 슈팅": "중거리", "수비 행동 많음": "많은 수비 행동", "걷어내기·블록 많음": "걷어내기 위주"}
 
 def auto_model(t, lgteams):
     """K리그2: 게임모델 태그에서 두드러진 성향 두 개로 이름을 짓고, 같은 지표로 설명을 만든다."""
