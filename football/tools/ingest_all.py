@@ -16,7 +16,8 @@ for f in sys.argv[1:]:
             if v is None or "__" not in tag:
                 continue
             key, rest = tag.split("|", 1)
-            p = ROOT / "raw" / base / key / (rest + ".json")
+            b2 = "_sofascore_s2" if sub == "ev" and isinstance(v, dict) and v.get("kind") == "stats" else base
+            p = ROOT / "raw" / b2 / key / (rest + ".json")
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(json.dumps(v, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             saved.append(sub + ":" + tag)

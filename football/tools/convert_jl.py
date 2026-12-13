@@ -102,7 +102,9 @@ def main(files):
                                    terms="공식 사이트 공개 기록. 재배포 조건 미확인"),
                        matches=dict(played=sum(t["matches"] or 0 for t in team_rows.values()) // 2),
                        population=dict(registered=registered, basis="공식 출장 기록에 실린 등록 선수 전원(출전 0 포함)"),
-                       stages={}, sanity=dict(starts_total=sum(t["starts_total"] for t in team_rows.values()), starts_expected=exp,
+                       stages={}, sanity=dict(regular_finished=sum(t["matches"] or 0 for t in team_rows.values()) // 2,
+                                              with_lineups=sum(t["matches"] or 0 for t in team_rows.values()) // 2,
+                                              starts_total=sum(t["starts_total"] for t in team_rows.values()), starts_expected=exp,
                                               conflicts=len(errs)),
                        anomalies=[], rows=rows, stage_rows=[])
             p = ROOT / "raw" / lg / f"{season.replace('/', '-')}.json"

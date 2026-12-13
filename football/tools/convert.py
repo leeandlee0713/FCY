@@ -9,6 +9,7 @@
 import json, pathlib, re, sys, collections, datetime
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from leagues import LEAGUES, BY_KEY, AS_OF  # noqa: E402
+from convert_fb import FB_PRIMARY  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "raw" / "_sofascore"
@@ -16,18 +17,18 @@ OUT = ROOT / "raw"
 
 # 하위 대회명에 이 패턴이 있으면 라운드제여도 정규에서 뺀다
 OFFICIAL_PRIMARY = {("JPN3", "2023"), ("JPN3", "2022"), ("JPN2", "2023"), ("JPN2", "2022")}
-EXCLUDE_DEFAULT = r"play-?offs?|playoff|relegation/promotion|promotion/relegation|qualification|liguilla|reclasificaci|repechaje|play-?in|finals?$|championship playoff"
+EXCLUDE_DEFAULT = r"play[- ]?offs?|playoff|relegation/promotion|promotion/relegation|qualification|liguilla|reclasificaci|repechaje|play[- ]?in|finals?$|championship playoff"
 STAGE_RULES = {
     # 벨기에: 정규 30라운드 뒤 챔피언스·유럽·잔류 PO는 별도 단계
-    "BEL1": r"championship round|champions' play-?off|europe|relegation|play-?off",
+    "BEL1": r"championship round|champions' play[- ]?off|europe|relegation|play[- ]?off",
     # 그리스: 정규 뒤 PO 그룹(1~4위, 5~8위, 잔류)은 별도 단계
-    "GRE1": r"play-?off|playout|relegation|championship round|europa|conference",
+    "GRE1": r"play[- ]?off|playout|relegation|championship round|europa|conference",
     # 브라질 3부: 1단계 20팀 풀리그가 정규, 2단계 4팀 조별(승격 결정)과 결승은 별도 단계
-    "BRA3": r"group|play-?off|final",
+    "BRA3": r"group|play[- ]?off|final",
     # 콜롬비아: 아페르투라·피날리사시온(클라우수라) 풀리그가 정규, 이후 4팀 조별(cuadrangulares)·결승은 별도 단계
-    "COL1": r"group|play-?off|championship|final$",
+    "COL1": r"group|play[- ]?off|championship|final$",
     # 베네수엘라: 아페르투라·클라우수라 풀리그가 정규, 이후 조별 라운드(Main Round)·결승은 별도 단계
-    "VEN1": r"group|main round|play-?off|final",
+    "VEN1": r"group|main round|play[- ]?off|final",
 }
 
 
@@ -58,7 +59,7 @@ def convert(key):
     for season in L["seasons"]:
         sl = season.replace("/", "-")
         parts = files.get(sl)
-        if (key, season) in OFFICIAL_PRIMARY:
+        if (key, season) in OFFICIAL_PRIMARY or (key, season) in FB_PRIMARY:
             continue  # SofaScore 라인업이 거의 없어 공식 기록(convert_jl.py)을 1차 출처로 쓴다
         if not parts:
             continue
@@ -147,8 +148,9 @@ def convert(key):
         for (pid, tid, stage) in st_agg:
             if pid not in players:
                 continue
+        # 진행 중 = 기준일 이후로 잡힌 정규 경기가 남아 있음(연기·취소로 남은 경기는 진행 중으로 보지 않는다)
         in_prog = any(e[9] == "nf" and e[2] > int(datetime.datetime(2026, 12, 13).timestamp()) - 86400 for e in reg_events) \
-            or season in ("2026/27",) or (season == "2026" and any(e[9] == "nf" for e in reg_events))
+            or season in ("2026/27",)
         sanity = dict(
             regular_finished=len(fin), with_lineups=len(withl), no_lineup=len(fin) - len(withl),
             starts_total=sum(v[0] for v in agg.values()), starts_expected=22 * len(withl),
