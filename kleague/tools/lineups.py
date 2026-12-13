@@ -80,6 +80,27 @@ for league, match, club, date, shape, raw in source('starters'):
 assert len(opponents)==500 and all(len(v)==2 for v in opponents.values())
 
 
+# Line group of each player from the slots he actually started in.
+GROUP = {'GK':'GK','CB':'CB','LB':'FB','RB':'FB','LWB':'FB','RWB':'FB','LW':'W','RW':'W','LM':'W','RM':'W',
+         'DM':'M','CM':'M','AM':'M','ST':'ST'}
+_slots = defaultdict(Counter)
+for _fx in games.values():
+    for _, _, _, _xi in _fx:
+        for (_s, _), _pid in _xi.items():
+            _slots[_pid][GROUP[_s]] += 1
+LINE = {pid: c.most_common(1)[0][0] for pid, c in _slots.items() if pid}
+
+
+def usage(tid):
+    """Formation counts over the regular season, most used first; share of back-three and two-striker starts."""
+    shapes = Counter(g[2].rstrip('0') for g in games[tid])
+    n = sum(shapes.values())
+    forms = [['-'.join(k), v] for k, v in sorted(shapes.items(), key=lambda x: (-x[1], x[0]))]
+    back3 = sum(v for k, v in shapes.items() if k[0] in '35') / n * 100
+    two = sum(v for k, v in shapes.items() if k[-1] == '2') / n * 100
+    return forms, back3, two
+
+
 def assign(choices):
     # Exact maximum weight matching with a bit per occupied slot.
     dp = {0: (0, [])}
