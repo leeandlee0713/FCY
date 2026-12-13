@@ -86,4 +86,15 @@ for L, n in tp.SIZE:
 so = tp.profiles(syn)  # K2 가운데 팀(K28)은 점유율·수비 행동 모두 정확히 리그 평균
 eq(so["K28"]["type"], "MM", "MM 조합 생성"); eq(so["K28"]["description"], tp.COPY["MM"], "MM 문구")
 eq(so["K28"]["nearBoundary"], False, "평균 팀은 경계 아님")
+# 6. 유망주 부문(22세 이하 · 20세 이하 · 데뷔 시즌)
+PL = {p["id"]: p for p in B.players}
+for t in B.team_out:
+    for k, ids in t["prospects"].items():
+        for i in ids:
+            q = PL[i]
+            eq(q["ageYears"] <= (20 if k == "u20" else 22), True, f"{t['id']} {k} 나이")
+            if k == "debut": eq(q.get("debut"), True, f"{i} 데뷔 판정")
+eq(all(p.get("debut") is None or p["ageYears"] <= 22 for p in B.players if "debut" in p), True, "데뷔 판정은 22세 이하만")
+eq(PL["SEO-son-jeong-beom"]["debut"], True, "손정범 2026 데뷔")
+eq(PL.get("SEO-jeong-hyeon-woo", {}).get("debut"), None, "같은 이름(정현우)은 판별 불가")
 print(f"PASS · team profile {ok} checks · K1 β {lg('K1')[0]['audit']['beta']:+.6f} · K2 β {lg('K2')[0]['audit']['beta']:+.6f}")
