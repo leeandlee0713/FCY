@@ -1,0 +1,237 @@
+{
+ "asOf": "2026-12-14",
+ "unit": "EUR",
+ "U": {
+  "candidate": "U_site",
+  "lam": 30.0,
+  "components": [
+   {
+    "prior": null,
+    "fitted": [
+     "one",
+     "ov",
+     "a",
+     "apps",
+     "k2",
+     "lga",
+     "young25"
+    ]
+   }
+  ],
+  "n": 89,
+  "players": 77,
+  "formula": {
+   "one": 12.4806,
+   "ov": 1.19277,
+   "a": -0.17636,
+   "apps": 0.09121,
+   "k2": -0.19492,
+   "lga": 0.17283,
+   "young25": 0.11809
+  },
+  "ci": {
+   "one": [
+    12.2107,
+    12.779
+   ],
+   "ov": [
+    0.93,
+    1.437
+   ],
+   "a": [
+    -0.3369,
+    -0.004
+   ],
+   "apps": [
+    -0.0242,
+    0.1992
+   ],
+   "k2": [
+    -0.4085,
+    0.0334
+   ],
+   "lga": [
+    0.05,
+    0.2949
+   ],
+   "young25": [
+    -0.176,
+    0.4303
+   ]
+  },
+  "signStable": {
+   "one": 1.0,
+   "ov": 1.0,
+   "a": 0.977,
+   "apps": 0.938,
+   "k2": 0.96,
+   "lga": 0.996,
+   "young25": 0.807
+  },
+  "priorN": 0,
+  "inSample": {
+   "n": 89,
+   "logMAE": 0.4808,
+   "RMSLE": 0.6068,
+   "MdAPE": 40.6908,
+   "MAPE": 52.6493,
+   "within20": 30.3371,
+   "within50": 60.6742,
+   "factor2": 74.1573,
+   "bias": -0.0,
+   "R2oos": 0.5873,
+   "spearman": 0.7774,
+   "calSlope": 1.0372
+  },
+  "lopo": {
+   "n": 89,
+   "logMAE": 0.5123,
+   "RMSLE": 0.65,
+   "MdAPE": 43.1006,
+   "MAPE": 57.5694,
+   "within20": 28.0899,
+   "within50": 59.5506,
+   "factor2": 71.9101,
+   "bias": 0.002,
+   "R2oos": 0.5264,
+   "spearman": 0.7313,
+   "calSlope": 0.9874
+  },
+  "interval": {
+   "q50": 0.4417,
+   "q80": 0.8395,
+   "q90": 1.139
+  },
+  "smearing": 1.2108,
+  "refitSD": 0.1269,
+  "splitHalfICC": 0.929,
+  "diagnostics": {
+   "shapiroP": 0.4466,
+   "breuschPaganP": 0.1993,
+   "residSD": 0.6102,
+   "vif": {
+    "ov": 1.12,
+    "a": 3.15,
+    "apps": 1.6,
+    "k2": 1.12,
+    "lga": 1.6,
+    "young25": 3.18
+   }
+  }
+ },
+ "X": {
+  "candidate": "X_blend",
+  "lam": 30.0,
+  "components": [
+   {
+    "prior": "base",
+    "fitted": [
+     "one",
+     "ov"
+    ]
+   },
+   {
+    "prior": "ext",
+    "fitted": [
+     "one",
+     "ov"
+    ]
+   }
+  ],
+  "n": 100,
+  "players": 88,
+  "formula": {
+   "one": 12.72879,
+   "ov": 0.41897,
+   "lmv": 0.76353,
+   "a": -0.37094,
+   "a2": 0.08978,
+   "youth": 0.12875,
+   "mom": 0.10431,
+   "mom_na": 0.39296,
+   "dd": 0.02679,
+   "stale": 0.37139,
+   "gk": -0.24247,
+   "d_": -0.11463,
+   "mf": -0.15298,
+   "buy": 0.2031,
+   "buy_na": -0.21441,
+   "sell": 0.07926,
+   "sell_na": -0.10737
+  },
+  "ci": {
+   "one": [
+    12.5939,
+    12.8559
+   ],
+   "ov": [
+    0.2102,
+    0.6368
+   ],
+   "lmv": null,
+   "a": null,
+   "a2": null,
+   "youth": null,
+   "mom": null,
+   "mom_na": null,
+   "dd": null,
+   "stale": null,
+   "gk": null,
+   "d_": null,
+   "mf": null,
+   "buy": null,
+   "buy_na": null,
+   "sell": null,
+   "sell_na": null
+  },
+  "signStable": {
+   "one": 1.0,
+   "ov": 1.0
+  },
+  "priorN": 10465,
+  "inSample": {
+   "n": 100,
+   "logMAE": 0.4609,
+   "RMSLE": 0.5984,
+   "MdAPE": 34.0772,
+   "MAPE": 54.585,
+   "within20": 32.0,
+   "within50": 67.0,
+   "factor2": 76.0,
+   "bias": -0.0,
+   "R2oos": 0.6029,
+   "spearman": 0.7826,
+   "calSlope": 0.8762
+  },
+  "lopo": {
+   "n": 100,
+   "logMAE": 0.4691,
+   "RMSLE": 0.6096,
+   "MdAPE": 34.751,
+   "MAPE": 55.8782,
+   "within20": 31.0,
+   "within50": 66.0,
+   "factor2": 73.0,
+   "bias": 0.0001,
+   "R2oos": 0.5878,
+   "spearman": 0.7756,
+   "calSlope": 0.8648
+  },
+  "interval": {
+   "q50": 0.3743,
+   "q80": 0.7624,
+   "q90": 0.9506
+  },
+  "smearing": 1.192,
+  "refitSD": 0.0667,
+  "splitHalfICC": 0.982,
+  "diagnostics": {
+   "shapiroP": 0.1415,
+   "breuschPaganP": 0.9264,
+   "residSD": 0.6014,
+   "vif": {
+    "ov": 1.0
+   }
+  }
+ }
+}

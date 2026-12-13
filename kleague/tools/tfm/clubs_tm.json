@@ -1,0 +1,7 @@
+{"asOf": "2026-06-12",
+ "note": "sell = 그 구단이 2012년 이후 유료로 판 거래의 ln(이적료 EUR) 중앙값. Transfermarkt 구단 번호 → 사이트 구단 코드",
+ "clubs": {"311": {"team": "POH", "sell": 13.5278}, "2996": {"team": "ICN", "sell": 13.4225}, "3535": {"team": "ULS", "sell": 13.6328},
+           "6499": {"team": "DJN", "sell": 13.9017}, "6500": {"team": "SEO", "sell": 13.0412}, "6502": {"team": "JBK", "sell": 13.8155},
+           "6504": {"team": "DGU", "sell": 12.6115}, "6505": {"team": "GIM", "sell": null}, "19684": {"team": "JEJ", "sell": 12.824},
+           "21459": {"team": "GWN", "sell": 13.3245}, "30925": {"team": "GWJ", "sell": 13.6612}, "35759": {"team": "BUC", "sell": 13.3047},
+           "38898": {"team": "ANY", "sell": 13.2794}, "39418": {"team": null, "sell": 11.835}, "39429": {"team": null, "sell": null}}}
