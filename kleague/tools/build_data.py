@@ -852,41 +852,6 @@ def gm_profile(t):
                  " · ".join(f"{f} {n}회" for f, n in t["forms"][:4])))
     return [{"m": m, "v": v, "s": s} for m, v, s in tags]
 
-def gm_brief(t, lgteams):
-    """팀 스타일 30초 요약: 게임모델 태그를 축구를 잘 모르는 사람도 읽을 수 있는 다섯 문장으로 푼다."""
-    tags = {x["m"]: x["v"] for x in gm_profile(t)}
-    z, gm, n = t["_gz"], t["_gm"], len(lgteams)
-    rk = lambda f, x=None: 1 + sum(1 for o in lgteams if f(o) > f(t))
-    poss_rk = rk(lambda o: o["poss"])
-    hold = "긴 편" if poss_rk <= n / 3 else "짧은 편" if poss_rk > n * 2 / 3 else "리그 중간쯤"
-    b = {"짧은 패스 빌드업": "짧은 패스로 차근차근 풀어 나오는 팀이고", "롱킥 위주 빌드업": "뒤에서 돌리기보다 길게 차서 한 번에 넘기는 팀이고",
-         }.get(tags["build"], "짧은 패스와 긴 패스를 섞어 쓰는 팀이고")
-    b += f", 공을 갖는 시간은 {hold}이에요(점유율 {t['poss']:.1f}%, {n}팀 중 {poss_rk}위)."
-    pr = {"빠른 직선 전진": "공을 잡으면 옆으로 돌리기보다 곧장 앞으로 보내요",
-          "점진적 순환 전진": "앞으로 나갈 때는 서두르지 않고 공을 돌리면서 빈틈을 기다려요",
-          }.get(tags["prog"], "앞으로 나가는 속도는 빠르지도 느리지도 않은 리그 평균 수준이에요")
-    pr += f"(패스 100개 중 전진 패스 {gm['fwd']:.0f}개)."
-    RT = {"크로스 루트": "측면에서 올리는 크로스", "측면 창출": "풀백과 윙어가 만드는 측면 공격", "중앙 창출": "가운데를 파고드는 패스",
-          "드리블 돌파": "드리블 돌파", "박스 안 마무리": "골문 가까이 들어가서 때리는 슈팅", "중거리 슈팅": "박스 밖 중거리 슈팅"}
-    parts = [RT[x] for x in tags["route"].split(" · ") if x in RT]
-    ro = (f"득점 기회는 주로 {josa(parts[0], '과', '와')} {parts[1]}에서 나와요." if len(parts) == 2
-          else f"득점 기회는 주로 {parts[0]}에서 나와요." if parts
-          else "득점 기회는 한 가지 길에 기대지 않고 여러 방법으로 만들어요.")
-    d = {"수비 행동 많음": "수비에서는 태클·인터셉트·차단 기록이 점유율을 감안해도 많은 편이",
-         "걷어내기·블록 많음": "수비에서는 공을 끊는 기록보다 걷어내기·블록 기록의 비중이 큰 편이",
-         }.get(tags["def"], "수비 행동 기록은 리그 평균에 가까운 편이")
-    if z["height"] > .5: d += "고, 수비수가 아닌 선수들의 수비 행동 비중도 높아요."
-    elif z["height"] < -.5: d += "고, 그 기록은 수비수에게 많이 몰려 있어요."
-    else: d += "에요."
-    f, c = t["forms"][0]; tot = sum(x[1] for x in t["forms"])
-    if c / tot < .3:
-        end = f"진형은 하나로 고정하지 않고 {len(t['forms'])}가지를 번갈아 썼고({f}도 {tot}경기 중 {c}번)"
-    else:
-        alt = f", 그다음은 {t['forms'][1][0]}({t['forms'][1][1]}번)" if len(t["forms"]) > 1 and t["forms"][1][1] >= 5 else ""
-        end = f"가장 많이 쓴 진형은 {f}({tot}경기 중 {c}번){alt}이고"
-    end += f", 시즌은 {t['rank']}위, {t['gf']}득점 {t['ga']}실점으로 마쳤어요."
-    return [b, pr, ro, d, end]
-
 GM_NAME = {"짧은 패스 빌드업": "점유", "롱킥 위주 빌드업": "롱볼", "빠른 직선 전진": "직선 전개", "점진적 순환 전진": "순환 점유",
            "크로스 루트": "크로스", "측면 창출": "측면 공략", "중앙 창출": "중앙 공략", "드리블 돌파": "드리블 돌파",
            "박스 안 마무리": "박스 침투", "중거리 슈팅": "중거리", "수비 행동 많음": "많은 수비 행동", "걷어내기·블록 많음": "걷어내기 위주"}
@@ -950,7 +915,7 @@ for tid, t in teams.items():
                      "foreign": len(foreign), "u23Share": r2(u23_share), "squadPv": r1(sq_pv),
                      "xi": xi, "estimatedXi": estimated, "lineup": evidence, "key": [p["id"] for p in key], "prospects": [p["id"] for p in prospects],
                      "budget": (r1(t["pay"] / (0.6 if "기업" in t["owner"] else 0.55)) if t.get("pay") else None),
-                     "style": style, "gm": t["_gm"], "gmTags": gm_profile(t), "brief": gm_brief(t, LG_T[lg]), "model": model, "modelText": model_text, "n": len(roster)})
+                     "style": style, "gm": t["_gm"], "gmTags": gm_profile(t), "model": model, "modelText": model_text, "n": len(roster)})
 
 assert max(LG_T["K1"], key=lambda x: x["d"])["id"] == "GIM"
 assert sorted((x["d"], x["id"]) for x in LG_T["K1"])[-2:] == [(16, "GWN"), (20, "GIM")]

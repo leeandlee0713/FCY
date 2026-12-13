@@ -1172,7 +1172,6 @@ function viewTeam(view, lg, id) {
         <p class="meta">24세 이하 · 구단 300분 이상 · ${tip("pv","PV")}순</p>${shortList(t.prospects)||"해당 선수 없음"}</details></section>
       <details id="tactics" class="card reveal"><summary>팀 모델 · 전술 기록 ${styleRows.length}개</summary>
         <h3>${esc(t.model)}</h3>
-        <div class="brief"><h4>팀 스타일 30초 요약</h4><p>${t.brief.map(esc).join(" ")}</p></div>
         <p class="prose">${esc(t.lineup.note)}</p>
         <p class="explain">${lg.name} ${lg.teams.length}팀 중 평균과 차이가 큰 기록이에요.</p>
         ${GM_F.map(([k,l,m])=>({...styleRows.find(row=>row.key===k),z:Math.abs(gmZ(lg,t,k))})).sort((a,b)=>b.z-a.z).slice(0,2).map(r=>`<div class="cmp-mini"><span>${tip(r.key,r.l)}</span><b>${fmt.n(r.v,r.d)}${r.u}</b><span>${r.rank}위 ${grade(r.pc)}</span></div>`).join("")}
