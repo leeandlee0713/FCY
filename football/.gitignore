@@ -1,0 +1,5 @@
+# SofaScore에서 받은 원자료와 그로부터 만든 화면 데이터는 재배포 권한이 확인될 때까지 공개 저장소에 올리지 않는다.
+raw/
+data/
+COVERAGE.md
+__pycache__/

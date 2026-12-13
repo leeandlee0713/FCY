@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>풋볼 컬러스 · 39개 리그 출전 기록</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060608'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23c6ff1a' stroke-width='6'/%3E%3C/svg%3E">
+<meta name="description" content="해외 39개 리그 모든 선수의 최근 5시즌 출전시간·선발·교체 투입을 출처와 함께 봅니다. 확인하지 못한 값은 N/A로 둡니다.">
+<meta name="theme-color" content="#060608">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/app.css?v=20261213a">
+</head>
+<body data-sec="home">
+<a class="skip" href="#view">본문으로 건너뛰기</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#/" aria-label="풋볼 컬러스 홈"><span class="brand-mark" aria-hidden="true"></span><b>풋볼 컬러스</b></a>
+    <nav class="nav" aria-label="주 메뉴">
+      <a href="#/" data-sec="home">리그</a>
+      <a href="#/coverage" data-sec="coverage">확보표</a>
+      <a href="#/sources" data-sec="sources">출처·기준</a>
+      <a href="../kleague/" class="ext">K리그</a>
+    </nav>
+    <label class="league-pick"><span class="sr-only">리그 선택</span><select id="league-pick"></select></label>
+  </div>
+</header>
+<main id="view" class="view" tabindex="-1"><p class="loading">불러오는 중…</p></main>
+<div id="pop" class="pop" role="dialog" hidden></div>
+<footer class="foot"><div class="foot-in">
+  <span><b class="na">N/A</b> 확인하지 못한 값. 누르면 사유가 보입니다.</span>
+  <span id="as-of"></span>
+</div></footer>
+<script src="js/app.js?v=20261213a"></script>
+</body>
+</html>

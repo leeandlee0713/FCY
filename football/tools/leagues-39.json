@@ -1,0 +1,506 @@
+{
+  "scope": "남자 성인 국내 리그. A는 핵심 11종 우선, B는 확보 가능한 항목. 양쪽 모두 선수별 3종 전수조사.",
+  "notes": "key는 내부 식별자. reference_only는 2026-12-13 조사 당시 대조용 단서로만 사용. 시즌별 대회 ID, 실제 데이터와 권한을 다시 확인. sportmonks_xg_id의 null은 당시 공개 목록 미확인.",
+  "season_window": {
+    "count": 5,
+    "include_current_if_matches_played": true,
+    "rolling_windows": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  },
+  "mandatory_player_fields": [
+    "minutes_played",
+    "starts",
+    "sub_appearances"
+  ],
+  "core_stat_categories": [
+    "최종 점수",
+    "득점 시각",
+    "코너킥",
+    "카드",
+    "슈팅",
+    "유효슈팅",
+    "점유율",
+    "선발 명단",
+    "팀 xG",
+    "선수 통계",
+    "포메이션"
+  ],
+  "missing_value": null,
+  "display_missing": "N/A",
+  "allow_imputation": false,
+  "leagues": [
+    {
+      "key": "ENG1",
+      "group": "A",
+      "association_ko": "잉글랜드",
+      "tier": 1,
+      "league_ko": "프리미어리그",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/england/premier-league",
+        "api_football_label": "Premier League",
+        "sportmonks_xg_id": 8
+      }
+    },
+    {
+      "key": "ENG2",
+      "group": "A",
+      "association_ko": "잉글랜드",
+      "tier": 2,
+      "league_ko": "EFL 챔피언십",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/england/championship",
+        "api_football_label": "Championship",
+        "sportmonks_xg_id": 9
+      }
+    },
+    {
+      "key": "ESP1",
+      "group": "A",
+      "association_ko": "스페인",
+      "tier": 1,
+      "league_ko": "라리가",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/spain/la-liga",
+        "api_football_label": "La Liga",
+        "sportmonks_xg_id": 564
+      }
+    },
+    {
+      "key": "GER1",
+      "group": "A",
+      "association_ko": "독일",
+      "tier": 1,
+      "league_ko": "분데스리가",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/germany/bundesliga",
+        "api_football_label": "Bundesliga",
+        "sportmonks_xg_id": 82
+      }
+    },
+    {
+      "key": "ITA1",
+      "group": "A",
+      "association_ko": "이탈리아",
+      "tier": 1,
+      "league_ko": "세리에 A",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/italy/serie-a",
+        "api_football_label": "Serie A",
+        "sportmonks_xg_id": 384
+      }
+    },
+    {
+      "key": "FRA1",
+      "group": "A",
+      "association_ko": "프랑스",
+      "tier": 1,
+      "league_ko": "리그 1",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/france/ligue-1",
+        "api_football_label": "Ligue 1",
+        "sportmonks_xg_id": 301
+      }
+    },
+    {
+      "key": "POR1",
+      "group": "A",
+      "association_ko": "포르투갈",
+      "tier": 1,
+      "league_ko": "프리메이라리가",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/portugal/liga-nos",
+        "api_football_label": "Primeira Liga",
+        "sportmonks_xg_id": 462
+      }
+    },
+    {
+      "key": "BEL1",
+      "group": "B",
+      "association_ko": "벨기에",
+      "tier": 1,
+      "league_ko": "프로리그",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/belgium/pro-league",
+        "api_football_label": "Jupiler Pro League",
+        "sportmonks_xg_id": 208
+      }
+    },
+    {
+      "key": "JPN1",
+      "group": "B",
+      "association_ko": "일본",
+      "tier": 1,
+      "league_ko": "J1리그",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/japan/j1-league",
+        "api_football_label": "J1 League",
+        "sportmonks_xg_id": 968
+      }
+    },
+    {
+      "key": "JPN2",
+      "group": "B",
+      "association_ko": "일본",
+      "tier": 2,
+      "league_ko": "J2리그",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/japan/j2-league",
+        "api_football_label": "J2 League",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "JPN3",
+      "group": "B",
+      "association_ko": "일본",
+      "tier": 3,
+      "league_ko": "J3리그",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/japan/j3-league",
+        "api_football_label": "J3 League",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "BRA1",
+      "group": "B",
+      "association_ko": "브라질",
+      "tier": 1,
+      "league_ko": "세리이 A",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/brazil/serie-a",
+        "api_football_label": "Serie A",
+        "sportmonks_xg_id": 648
+      }
+    },
+    {
+      "key": "BRA2",
+      "group": "B",
+      "association_ko": "브라질",
+      "tier": 2,
+      "league_ko": "세리이 B",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/brazil/serie-b",
+        "api_football_label": "Serie B",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "BRA3",
+      "group": "B",
+      "association_ko": "브라질",
+      "tier": 3,
+      "league_ko": "세리이 C",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/brazil/serie-c",
+        "api_football_label": "Serie C",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "ARG1",
+      "group": "B",
+      "association_ko": "아르헨티나",
+      "tier": 1,
+      "league_ko": "프리메라 디비시온",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/argentina/primera-division",
+        "api_football_label": "Liga Profesional Argentina",
+        "sportmonks_xg_id": 636
+      }
+    },
+    {
+      "key": "COL1",
+      "group": "B",
+      "association_ko": "콜롬비아",
+      "tier": 1,
+      "league_ko": "프리메라 A",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/colombia/categoria-primera-a",
+        "api_football_label": "Primera A",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "VEN1",
+      "group": "B",
+      "association_ko": "베네수엘라",
+      "tier": 1,
+      "league_ko": "프리메라 디비시온",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/venezuela/primera-division",
+        "api_football_label": "Primera División",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "ECU1",
+      "group": "B",
+      "association_ko": "에콰도르",
+      "tier": 1,
+      "league_ko": "세리에 A",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/ecuador/primera-categoria-serie-a",
+        "api_football_label": "Liga Pro",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "CHI1",
+      "group": "B",
+      "association_ko": "칠레",
+      "tier": 1,
+      "league_ko": "프리메라 디비시온",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/chile/primera-division",
+        "api_football_label": "Primera División",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "PER1",
+      "group": "B",
+      "association_ko": "페루",
+      "tier": 1,
+      "league_ko": "리가 1",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/peru/primera-division",
+        "api_football_label": "Primera División",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "URU1",
+      "group": "B",
+      "association_ko": "우루과이",
+      "tier": 1,
+      "league_ko": "프리메라 디비시온",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/uruguay/primera-division",
+        "api_football_label": "Primera División",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "MEX1",
+      "group": "B",
+      "association_ko": "멕시코",
+      "tier": 1,
+      "league_ko": "리가 MX",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/mexico/liga-mx",
+        "api_football_label": "Liga MX",
+        "sportmonks_xg_id": 743
+      }
+    },
+    {
+      "key": "USA1",
+      "group": "B",
+      "association_ko": "미국",
+      "tier": 1,
+      "league_ko": "MLS",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/usa/mls",
+        "api_football_label": "Major League Soccer",
+        "sportmonks_xg_id": 779
+      }
+    },
+    {
+      "key": "AUS1",
+      "group": "B",
+      "association_ko": "호주",
+      "tier": 1,
+      "league_ko": "A리그 멘",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/australia/a-league",
+        "api_football_label": "A-League",
+        "sportmonks_xg_id": 1356
+      }
+    },
+    {
+      "key": "SCO1",
+      "group": "B",
+      "association_ko": "스코틀랜드",
+      "tier": 1,
+      "league_ko": "프리미어십",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/scotland/premiership",
+        "api_football_label": "Premiership",
+        "sportmonks_xg_id": 501
+      }
+    },
+    {
+      "key": "NED1",
+      "group": "B",
+      "association_ko": "네덜란드",
+      "tier": 1,
+      "league_ko": "에레디비시",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/netherlands/eredivisie",
+        "api_football_label": "Eredivisie",
+        "sportmonks_xg_id": 72
+      }
+    },
+    {
+      "key": "AUT1",
+      "group": "B",
+      "association_ko": "오스트리아",
+      "tier": 1,
+      "league_ko": "분데스리가",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/austria/bundesliga",
+        "api_football_label": "Bundesliga",
+        "sportmonks_xg_id": 181
+      }
+    },
+    {
+      "key": "DEN1",
+      "group": "B",
+      "association_ko": "덴마크",
+      "tier": 1,
+      "league_ko": "수페르리가",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/denmark/superliga",
+        "api_football_label": "Superliga",
+        "sportmonks_xg_id": 271
+      }
+    },
+    {
+      "key": "SWE1",
+      "group": "B",
+      "association_ko": "스웨덴",
+      "tier": 1,
+      "league_ko": "알스벤스칸",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/sweden/allsvenskan",
+        "api_football_label": "Allsvenskan",
+        "sportmonks_xg_id": 573
+      }
+    },
+    {
+      "key": "NOR1",
+      "group": "B",
+      "association_ko": "노르웨이",
+      "tier": 1,
+      "league_ko": "엘리테세리엔",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/norway/eliteserien",
+        "api_football_label": "Eliteserien",
+        "sportmonks_xg_id": 444
+      }
+    },
+    {
+      "key": "UKR1",
+      "group": "B",
+      "association_ko": "우크라이나",
+      "tier": 1,
+      "league_ko": "프리미어리그",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/ukraine/ukrainian-premier-league",
+        "api_football_label": "Premier League",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "UZB1",
+      "group": "B",
+      "association_ko": "우즈베키스탄",
+      "tier": 1,
+      "league_ko": "슈퍼리그",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/uzbekistan/uzbekistan-super-league",
+        "api_football_label": "Super League",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "POL1",
+      "group": "B",
+      "association_ko": "폴란드",
+      "tier": 1,
+      "league_ko": "엑스트라클라사",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/poland/ekstraklasa",
+        "api_football_label": "Ekstraklasa",
+        "sportmonks_xg_id": 453
+      }
+    },
+    {
+      "key": "SRB1",
+      "group": "B",
+      "association_ko": "세르비아",
+      "tier": 1,
+      "league_ko": "수페르리가",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/serbia/superliga",
+        "api_football_label": "Super Liga",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "CZE1",
+      "group": "B",
+      "association_ko": "체코",
+      "tier": 1,
+      "league_ko": "1부리그",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/czech-republic/first-league",
+        "api_football_label": "Czech Liga",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "CRO1",
+      "group": "B",
+      "association_ko": "크로아티아",
+      "tier": 1,
+      "league_ko": "HNL",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/croatia/prva-hnl",
+        "api_football_label": "HNL",
+        "sportmonks_xg_id": null
+      }
+    },
+    {
+      "key": "GRE1",
+      "group": "B",
+      "association_ko": "그리스",
+      "tier": 1,
+      "league_ko": "수페르리가",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/greece/super-league",
+        "api_football_label": "Super League 1",
+        "sportmonks_xg_id": 325
+      }
+    },
+    {
+      "key": "TUR1",
+      "group": "B",
+      "association_ko": "튀르키예",
+      "tier": 1,
+      "league_ko": "쉬페르리그",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/turkey/super-lig",
+        "api_football_label": "Süper Lig",
+        "sportmonks_xg_id": 600
+      }
+    },
+    {
+      "key": "SUI1",
+      "group": "B",
+      "association_ko": "스위스",
+      "tier": 1,
+      "league_ko": "슈퍼리그",
+      "reference_only": {
+        "footystats_url": "https://footystats.org/switzerland/super-league",
+        "api_football_label": "Super League",
+        "sportmonks_xg_id": 591
+      }
+    }
+  ]
+}
