@@ -222,3 +222,15 @@ body[data-club] .top:after{background:linear-gradient(90deg,var(--shirt) 75%,var
   .map-picker .more{padding-inline:0}
 }
 .test-row small{display:block;color:var(--t2);font-size:12px;margin-top:2px}
+
+/* 팀 스타일 30초 요약 · 포메이션별 선발 횟수 · 스타일 지도 설명 */
+.brief{margin:14px 0;padding:14px 16px;border-left:3px solid var(--accent);background:var(--subtle);border-radius:0 6px 6px 0}
+.brief h4{font-size:13px;font-weight:650;color:var(--t2);margin:0 0 6px}
+.brief p{font-size:15px;line-height:1.75;color:var(--t1);margin:0;max-width:68ch}
+.form-use{display:grid;grid-template-columns:minmax(74px,.9fr) minmax(0,2fr) 44px 40px;gap:10px;align-items:center;font-size:14px;padding-block:8px;border-bottom:1px solid var(--line-2);font-variant-numeric:tabular-nums}
+.form-use b,.form-use .meta{text-align:right}
+.form-use.on>span:first-child{font-weight:650}
+.map-explain{margin-bottom:8px}
+.map-explain .map-quad{font-size:19px;font-weight:650;margin:2px 0 6px}
+.map-explain>p{line-height:1.7}
+.map-explain p.meta{margin:6px 0 4px}
