@@ -8,7 +8,7 @@
   const FB = (window.FB = window.FB || { log: [], st: {} });
   async function get(u) {
     for (let i = 0; i < 4; i++) {
-      await sl(8000);
+      await sl(10000);
       const r = await fetch(u);
       if (r.status === 200) return new DOMParser().parseFromString(await r.text(), "text/html");
       if (r.status === 404) throw new Error("404 " + u);

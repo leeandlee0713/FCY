@@ -35,6 +35,8 @@ def season_of(key, slug):
     return slug
 
 
+# 일정표 Round 이름이 정규 단계인 리그(베네수엘라: 1단계 풀리그 = 정규, 이후 결선 단계는 별도)
+REGULAR_ROUND = {"VEN1": r"^first stage$"}
 COMP = {}  # 리그 키 → FBref 대회 이름(일정표 Round 칸에 대회 이름만 있으면 정규)
 INTER = re.compile(r"relegation/promotion", re.I)  # 1·2부 승강 PO는 다른 대회로 묶여 출전 표에 없음
 NOT_PLAYED = re.compile(r"suspended|postponed|abandoned|cancel", re.I)
@@ -43,6 +45,8 @@ NOT_PLAYED = re.compile(r"suspended|postponed|abandoned|cancel", re.I)
 def is_regular(key, rnd):
     r = (rnd or "").strip()
     if r == "" or re.search(r"regular season", r, re.I) or r == COMP.get(key):
+        return True
+    if REGULAR_ROUND.get(key) and re.search(REGULAR_ROUND[key], r, re.I):
         return True
     pat = SPLIT_REGULAR.get(key)
     return bool(pat and re.search(pat, r, re.I))
@@ -186,7 +190,7 @@ def main(files):
     fb = load(files)
     reports = {k: v for k, v in fb.items() if not k.startswith("S#")}
     for k, v in sorted(fb.items()):
-        if k.startswith("S#") and not v["tag"].startswith(("VEN1", "X:")):
+        if k.startswith("S#") and not v["tag"].startswith("X:"):
             r = convert(v, reports)
             if r:
                 print(*r)
