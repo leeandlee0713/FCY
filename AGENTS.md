@@ -6,7 +6,7 @@
 
 | 사이트 | 폴더 | 주소 |
 |---|---|---|
-| FCY Tactical Board | 저장소 루트 | https://leeandlee0713.github.io/FCY/ |
+| 사이트 목록 안내 페이지 | 저장소 루트 `index.html` | https://leeandlee0713.github.io/FCY/ |
 | HEYJUN Korean (한국어 교육·커뮤니티) | `heyjun/` | https://leeandlee0713.github.io/FCY/heyjun/ |
 | K리그 컬러스 (K리그1·2 팀·선수 분석, 스카우팅 대시보드) | `kleague/` | https://leeandlee0713.github.io/FCY/kleague/ |
 | SPOT (전국 유·청소년 축구팀 찾기) | 별도 저장소 `leeandlee0713/spot-site` | https://spot-12324.web.app |
@@ -20,7 +20,7 @@
 
 ## 폴더별 안내
 
-- 루트의 전술 보드: `README.md`
+- 루트 `index.html`은 아래 사이트로 가는 링크만 있는 안내 페이지다. 사이트를 추가·삭제하면 함께 고친다.
 - `heyjun/`의 HEYJUN Korean: `heyjun/README.md`
 - `kleague/`의 K리그 컬러스: `kleague/README.md` (데이터는 `kleague/tools/build_data.py`로 생성)
 - SPOT은 이 저장소에서 고치지 않는다. 정본은 `leeandlee0713/spot-site`의 `main`이고, 그 저장소의 `WORKFLOW.md`를 따른다. 이 저장소의 `spot/`은 옛 주소를 새 주소로 넘겨 주는 안내 페이지뿐이다.
