@@ -22,13 +22,15 @@ STAGE_RULES = {
     # 벨기에: 정규 30라운드 뒤 챔피언스·유럽·잔류 PO는 별도 단계
     "BEL1": r"championship round|champions' play[- ]?off|europe|relegation|play[- ]?off",
     # 그리스: 정규 뒤 PO 그룹(1~4위, 5~8위, 잔류)은 별도 단계
-    "GRE1": r"play[- ]?off|playout|relegation|championship round|europa|conference",
+    "GRE1": r"play[- ]?off|playout|relegation|championship round|qualifying round|europa|conference",
     # 브라질 3부: 1단계 20팀 풀리그가 정규, 2단계 4팀 조별(승격 결정)과 결승은 별도 단계
     "BRA3": r"group|play[- ]?off|final",
+    # 체코: 정규 30라운드 뒤 우승·중위·강등 그룹(단계 분리, 지시서)과 유럽·승강 PO는 별도 단계
+    "CZE1": r"championship|relegation|middle|group|europ|conference|play[- ]?off|qualification",
     # 콜롬비아: 아페르투라·피날리사시온(클라우수라) 풀리그가 정규, 이후 4팀 조별(cuadrangulares)·결승은 별도 단계
     "COL1": r"group|play[- ]?off|championship|final$",
     # 베네수엘라: 아페르투라·클라우수라 풀리그가 정규, 이후 조별 라운드(Main Round)·결승은 별도 단계
-    "VEN1": r"group|main round|play[- ]?off|final",
+    "VEN1": r"group|main round|libertadores|sudamericana|play[- ]?off|final",
 }
 
 

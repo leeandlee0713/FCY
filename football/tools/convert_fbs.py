@@ -80,6 +80,9 @@ def convert(item, reports):
     L = BY_KEY[key]
     if season not in L["seasons"]:
         return None
+    # SofaScore 경기별 라인업 자료가 있는 시즌은 그쪽을 쓴다(경기 단위 단계 구분·추가시간 포함 분)
+    if list((ROOT / "raw" / "_sofascore" / key).glob(f"{season.replace('/', '-')}__*.json")):
+        return None
     t = item.get("title") or ""
     COMP[key] = re.sub(r"^\d{4}(-\d{4})?\s+|\s+Playing Time$", "", t).strip()
     sc = sched_rows(item["sched"])
