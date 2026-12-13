@@ -92,7 +92,7 @@
       <h1>${esc(L.name)} <small class="meta">${esc(L.local)}</small></h1>
       <p class="lede">${esc(L.format)}. 정규시즌만 합산하고 PO·컵·대륙 대회는 섞지 않습니다.</p>
       <nav class="tabs" aria-label="시즌">${L.cells.map((x, i) => `<a href="#/l/${key}?s=${i}" ${i === si ? 'aria-current="page"' : ""}>${esc(x.season)}<small>${x.status === "in_progress" ? "진행 중" : cellText(x)}</small></a>`).join("")}</nav>
-      ${L.extra?.length ? `<p class="meta">별도 단계: ${L.extra.map((e) => esc(e.label)).join(", ")} (5시즌 합계에 넣지 않음)</p>` : ""}`;
+      ${L.extra?.length ? `<p class="meta">별도 단계: ${L.extra.map((e) => esc(e.label) + (e.status === "collected" ? ` · 출전 ${fmt(e.players)}명, 라인업 경기 ${fmt(e.matches)}` : " · 미수집")).join(", ")} (5시즌 합계에 넣지 않고 선수 화면의 '정규 외 단계 기록'에 표시)</p>` : ""}`;
     if (c.status === "notyet" || c.status === "error") {
       view.innerHTML = head + `<div class="empty"><b>${esc(c.season)} 시즌 자료를 아직 확보하지 못했습니다</b>${esc(reason(c.reason))}${c.error ? " · " + esc(c.error) : ""}<br>공식 기록: <a href="${esc(L.official)}" target="_blank" rel="noopener">${esc(L.official)}</a></div>`;
       return;

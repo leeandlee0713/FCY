@@ -15,12 +15,19 @@ SRC = ROOT / "raw" / "_sofascore"
 OUT = ROOT / "raw"
 
 # 하위 대회명에 이 패턴이 있으면 라운드제여도 정규에서 뺀다
+OFFICIAL_PRIMARY = {("JPN3", "2023"), ("JPN3", "2022"), ("JPN2", "2023"), ("JPN2", "2022")}
 EXCLUDE_DEFAULT = r"play-?offs?|playoff|relegation/promotion|promotion/relegation|qualification|liguilla|reclasificaci|repechaje|play-?in|finals?$|championship playoff"
 STAGE_RULES = {
     # 벨기에: 정규 30라운드 뒤 챔피언스·유럽·잔류 PO는 별도 단계
     "BEL1": r"championship round|champions' play-?off|europe|relegation|play-?off",
     # 그리스: 정규 뒤 PO 그룹(1~4위, 5~8위, 잔류)은 별도 단계
     "GRE1": r"play-?off|playout|relegation|championship round|europa|conference",
+    # 브라질 3부: 1단계 20팀 풀리그가 정규, 2단계 4팀 조별(승격 결정)과 결승은 별도 단계
+    "BRA3": r"group|play-?off|final",
+    # 콜롬비아: 아페르투라·피날리사시온(클라우수라) 풀리그가 정규, 이후 4팀 조별(cuadrangulares)·결승은 별도 단계
+    "COL1": r"group|play-?off|championship|final$",
+    # 베네수엘라: 아페르투라·클라우수라 풀리그가 정규, 이후 조별 라운드(Main Round)·결승은 별도 단계
+    "VEN1": r"group|main round|play-?off|final",
 }
 
 
@@ -51,6 +58,8 @@ def convert(key):
     for season in L["seasons"]:
         sl = season.replace("/", "-")
         parts = files.get(sl)
+        if (key, season) in OFFICIAL_PRIMARY:
+            continue  # SofaScore 라인업이 거의 없어 공식 기록(convert_jl.py)을 1차 출처로 쓴다
         if not parts:
             continue
         agg = collections.defaultdict(lambda: [0, 0, 0, 0, 0])   # (pid,tid) → starts, subs, minutes, min_missing, apps
@@ -81,6 +90,26 @@ def convert(key):
                 for i, v in enumerate((s, b, m, mm, a)):
                     tgt[i] += v
             anomalies += [x for x in r["anomalies"] if x[2] == "starters"]
+            # 같은 라운드에 같은 대진이 두 번 끝난 경우(중단 후 재개·재경기 등): 한 경기가 두 번 잡혔을 수 있어
+            # 두 구단 선수 기록을 부분합으로 둔다
+            seen_fx = collections.defaultdict(list)
+            for e in r["events"]:
+                if stage_regular(key, e[1]) and e[9] != "nf":
+                    seen_fx[(e[1], e[8], e[3], e[4])].append(e[0])
+            for (stg, rnd, h, a_), ids in seen_fx.items():
+                if len(ids) > 1:
+                    team_missing[str(h)] += 1
+                    team_missing[str(a_)] += 1
+                    anomalies.append([ids, None, "duplicate-fixture", [h, a_, rnd]])
+            # 선발이 11명이 아닌 라인업: 그 구단 선수들의 기록은 빠진 사람이 있을 수 있어 부분합으로 둔다
+            ev_by_id = {e[0]: e for e in r["events"]}
+            for x in r["anomalies"]:
+                if x[2] != "starters" or x[0] not in ev_by_id or not stage_regular(key, ev_by_id[x[0]][1]):
+                    continue
+                e = ev_by_id[x[0]]
+                for side, tid in ((0, e[3]), (1, e[4])):
+                    if x[3][side] != 11:
+                        team_missing[str(tid)] += 1
         fin = [e for e in reg_events if e[9] != "nf"]
         withl = [e for e in fin if e[9] != "nolineup"]
         rows = []
@@ -101,6 +130,18 @@ def convert(key):
                     row["na"][f] = "partial"
                 row["missing_team_matches"] = team_missing[tid]
             rows.append(row)
+        # 교체 투입 기록이 시즌 전체에 거의 없으면(선발만 실린 라인업) 교체·출전·시간은 확인할 수 없다
+        tot_st = sum(v[0] for v in agg.values())
+        tot_sb = sum(v[1] for v in agg.values())
+        no_subs = tot_st > 0 and tot_sb / tot_st < 0.05
+        if no_subs:
+            for row in rows:
+                for f in ("subs", "apps", "minutes"):
+                    row[f] = None
+                    row.pop(f + "_partial", None)
+                    row["na"][f] = "nosrc"
+                row.pop("minutes_partial", None)
+                row["note"] = "출처 라인업에 교체 선수 기록이 없음(선발만 확인)"
         stage_rows = [[f"ss:{pid}", teams.get(tid, tid), stage, m if mm == 0 else None, s, b, a]
                       for (pid, tid, stage), (s, b, m, mm, a) in st_agg.items()]
         for (pid, tid, stage) in st_agg:
@@ -111,7 +152,8 @@ def convert(key):
         sanity = dict(
             regular_finished=len(fin), with_lineups=len(withl), no_lineup=len(fin) - len(withl),
             starts_total=sum(v[0] for v in agg.values()), starts_expected=22 * len(withl),
-            starter_anomalies=len(anomalies),
+            no_sub_data=no_subs,
+            starter_anomalies=sum(1 for x in anomalies if x[2] == "starters"), duplicate_fixtures=sum(1 for x in anomalies if x[2] == "duplicate-fixture"),
         )
         out = dict(league=key, season=season, stage="정규", status="in_progress" if in_prog else "complete", as_of=AS_OF,
                    source=dict(name="SofaScore 경기별 라인업", url=f"https://www.sofascore.com/api/v1/unique-tournament/{parts[0].stem.split('__')[1].split('-')[0]}/season/{parts[0].stem.split('-')[-1]}",
@@ -128,8 +170,56 @@ def convert(key):
     return done
 
 
+SPECIAL = {"JPN1": "JPN1", "JPN2": "JPN2", "JPN3": "JPN2"}  # J2·J3 특별대회는 한 대회(지역 그룹)
+
+
+def convert_special(key):
+    """J리그 2026 특별대회(百年構想リーグ)는 정규 시즌과 섞지 않고 따로 저장한다.
+    J2·J3는 한 대회라서 2026/27 정규 시즌 참가 구단으로 나눈다."""
+    srcd = SRC / SPECIAL.get(key, "_")
+    parts = sorted(srcd.glob("2026_특별__*.json")) if srcd.exists() else []
+    if not parts:
+        return None
+    clubs = None
+    if key in ("JPN2", "JPN3"):
+        own = sorted((SRC / key).glob("2026-27__*.json"))
+        if not own:
+            return None  # 구단 구분 근거가 없으면 만들지 않는다
+        clubs = set(json.loads(own[0].read_text(encoding="utf-8"))["teams"])
+    st_agg = collections.defaultdict(lambda: [0, 0, 0, 0, 0])
+    players, teams, stages, finished = {}, {}, {}, 0
+    for p in parts:
+        r = json.loads(p.read_text(encoding="utf-8"))
+        players.update(r["players"]); teams.update(r["teams"])
+        for sname, g in r["stages"].items():
+            stages[sname] = g
+        for e in r["events"]:
+            if e[9] in ("ok", "unconfirmed") and (clubs is None or str(e[3]) in clubs or str(e[4]) in clubs):
+                finished += 1
+        for pid, tid, stage, s_, b, m, mm, a in r["rows"]:
+            if clubs is not None and str(tid) not in clubs:
+                continue
+            t = st_agg[(str(pid), str(tid), stage)]
+            for i, v in enumerate((s_, b, m, mm, a)):
+                t[i] += v
+    rows = [[f"ss:{pid}", teams.get(tid, tid), "2026 특별대회 · " + stage, m if mm == 0 else None, s_, b, a]
+            for (pid, tid, stage), (s_, b, m, mm, a) in st_agg.items()]
+    out = dict(league=key, season="2026 특별", stage="특별대회", status="complete", as_of=AS_OF,
+               source=dict(name="SofaScore 경기별 라인업", ids=[p.stem.split("__")[1] for p in parts],
+                           terms="SofaScore 내부 API. 공개 재배포 권한 미확인(사용자 승인 하에 수집)"),
+               matches=dict(with_lineups=finished), stages=stages, stage_rows=rows,
+               players={f"ss:{k}": [v[0], dob(v[1])] for k, v in players.items()})
+    q = OUT / key / "2026_특별.json"
+    q.parent.mkdir(parents=True, exist_ok=True)
+    q.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return len(rows)
+
+
 if __name__ == "__main__":
     keys = sys.argv[1:] or [L["key"] for L in LEAGUES]
     for k in keys:
         for season, n, s in convert(k):
             print(k, season, n, "행", s)
+        n = convert_special(k)
+        if n is not None:
+            print(k, "2026 특별", n, "행")

@@ -141,7 +141,13 @@ def load_cell(L, season):
     return d
 
 
+JL_CHECK = {}
+
+
 def build():
+    global JL_CHECK
+    jc = ROOT / "raw" / "_jl_check.json"
+    JL_CHECK = json.loads(jc.read_text(encoding="utf-8")) if jc.exists() else {}
     check(ROOT / "tools" / "leagues-39.json")
     OUT.mkdir(exist_ok=True)
     (OUT / "lg").mkdir(exist_ok=True)
@@ -160,6 +166,9 @@ def build():
                     n = len(tot)
                     cnt = {f: sum(1 for t in tot.values() if t[f] is not None) for f in F3}
                     all3 = sum(1 for t in tot.values() if all(t[f] is not None for f in F3))
+                    # 등록 인원은 구단별 명단 기준(이적생은 구단마다 1명)이라 구단 행 단위로 비교한다
+                    all3_rows = sum(1 for r in rows if all(r.get(f) is not None for f in F3))
+                    club_rows_appeared = sum(1 for r in rows if (r.get("apps") or r.get("apps_partial") or 0) > 0)
                     reg = (d.get("population") or {}).get("registered")
                     cell.update(
                         status=d.get("status", "complete"),
@@ -174,8 +183,14 @@ def build():
                         errors=errs[:50], n_errors=len(errs),
                         sanity=d.get("sanity"), as_of=d.get("as_of"),
                         stages=[[k, v.get("finished"), v.get("regular")] for k, v in (d.get("stages") or {}).items()],
-                        complete_census=bool(reg) and all3 == reg and not errs,
+                        complete_census=bool(reg) and all3_rows == reg == len(rows) and not errs,
+                        all3_rows=all3_rows, club_rows_appeared=club_rows_appeared,
                     )
+                    oc = JL_CHECK.get(f"{L['key']}|{season}")
+                    if oc and d["source"]["name"].startswith("SofaScore"):
+                        # J리그 공식 출장 기록과 대조: 출전자 수·등록 인원
+                        cell["official_check"] = dict(registered=oc["registered"], appeared=oc["appeared"],
+                                                      ours=club_rows_appeared, match=oc["appeared"] == club_rows_appeared)
                     for r in rows:
                         lg_players.setdefault(r["pid"], [r.get("name"), r.get("dob")])
                         people[r["pid"]].add(L["key"])
@@ -192,7 +207,18 @@ def build():
                 traceback.print_exc()
             cells.append(cell)
             report.append((L, cell))
-        extra = EXTRA_STAGES.get(L["key"], [])
+        extra = [dict(x) for x in EXTRA_STAGES.get(L["key"], [])]
+        sp = ROOT / "raw" / L["key"] / "2026_특별.json"
+        if sp.exists() and extra:
+            d = json.loads(sp.read_text(encoding="utf-8"))
+            # 특별대회는 정규 시즌이 아니므로 '정규 외 단계'로만 붙인다(2026/27 칸 바로 앞 대회).
+            for pr in d["stage_rows"]:
+                lg_po.append([pr[0], 0] + pr[1:])
+                people[pr[0]].add(L["key"])
+                if pr[0] not in lg_players and pr[0] in d["players"]:
+                    lg_players[pr[0]] = d["players"][pr[0]]
+            extra[0].update(status="collected", players=len({r[0] for r in d["stage_rows"]}),
+                            matches=d["matches"]["with_lineups"], source=d["source"])
         meta = {k: L[k] for k in ("key", "group", "country", "tier", "name", "local", "format", "official")}
         meta.update(seasons=L["seasons"], cells=cells, extra=extra)
         index["leagues"].append(meta)

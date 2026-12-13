@@ -3,10 +3,14 @@ import json, pathlib, sys, re
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 saved = []
 for f in sys.argv[1:]:
-    t = json.loads(pathlib.Path(f).read_text(encoding="utf-8"))[0]["text"]
-    s, _ = json.JSONDecoder(strict=False).raw_decode(t)
-    s = re.sub(r"x{1000,}$", "", s)
-    obj = json.loads(s, strict=False)
+    raw = pathlib.Path(f).read_text(encoding="utf-8")
+    obj = json.loads(raw, strict=False)
+    if isinstance(obj, list):  # 도구 결과 파일 [{"text": "..."}]
+        s, _ = json.JSONDecoder(strict=False).raw_decode(obj[0]["text"])
+        s = re.sub(r"x{1000,}$", "", s)
+        obj = json.loads(s, strict=False)
+    elif isinstance(obj, str):
+        obj = json.loads(re.sub(r"x{1000,}$", "", obj), strict=False)
     for sub, base in (("ev", "_sofascore"), ("st", "_sofascore_stats")):
         for tag, v in (obj.get(sub) or {}).items():
             if v is None or "__" not in tag:
