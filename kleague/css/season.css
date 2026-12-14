@@ -117,6 +117,10 @@ details.reveal[open]{padding-bottom:20px}
 .k-tbl .k-val{flex-wrap:wrap}
 .k-tbl .k-fig{font-size:17px}
 .k-tbl .k-rng{font-size:13px}
+.k-tbl .k-pm{font-size:13px;color:var(--t1);white-space:nowrap;margin-top:2px}
+.k-tbl .k-pm .t3{white-space:normal}
+.k-how{font-size:11px;padding:1px 7px;color:var(--t2)}
+.k-m-val .k-how{align-self:center}
 .k-filters .k-head>*{min-width:0}
 .prose a{text-decoration:underline;text-underline-offset:3px;color:var(--pc)}
 .story h2{margin:8px 0 10px;font-size:22px}
