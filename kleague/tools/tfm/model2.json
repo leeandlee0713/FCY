@@ -1,0 +1,400 @@
+{
+ "asOf": "2026-12-14",
+ "unit": "EUR",
+ "U2": {
+  "candidate": "U2_min",
+  "lam": 30.0,
+  "components": [
+   {
+    "prior": null,
+    "fitted": [
+     "one",
+     "ov",
+     "a",
+     "young25",
+     "k2",
+     "min",
+     "lga"
+    ]
+   }
+  ],
+  "n": 89,
+  "players": 77,
+  "formula": {
+   "one": 12.51313,
+   "ov": 1.17085,
+   "a": -0.18237,
+   "young25": 0.13432,
+   "k2": -0.20138,
+   "min": 0.09468,
+   "lga": 0.17299
+  },
+  "ci": {
+   "one": [
+    12.2503,
+    12.7993
+   ],
+   "ov": [
+    0.9091,
+    1.4264
+   ],
+   "a": [
+    -0.3385,
+    -0.0026
+   ],
+   "young25": [
+    -0.156,
+    0.4607
+   ],
+   "k2": [
+    -0.4091,
+    0.0097
+   ],
+   "min": [
+    -0.0064,
+    0.1855
+   ],
+   "lga": [
+    0.0498,
+    0.2923
+   ]
+  },
+  "signStable": {
+   "one": 1.0,
+   "ov": 1.0,
+   "a": 0.977,
+   "young25": 0.844,
+   "k2": 0.963,
+   "min": 0.967,
+   "lga": 0.997
+  },
+  "inSample": {
+   "n": 89,
+   "logMAE": 0.4787,
+   "RMSLE": 0.6031,
+   "MdAPE": 40.0992,
+   "MAPE": 52.4376,
+   "within20": 28.0899,
+   "within50": 59.5506,
+   "factor2": 74.1573,
+   "bias": -0.0,
+   "R2oos": 0.5922,
+   "spearman": 0.785,
+   "calSlope": 1.0402
+  },
+  "lopo": {
+   "n": 89,
+   "logMAE": 0.5096,
+   "RMSLE": 0.6453,
+   "MdAPE": 40.4799,
+   "MAPE": 57.2542,
+   "within20": 26.9663,
+   "within50": 59.5506,
+   "factor2": 74.1573,
+   "bias": 0.0025,
+   "R2oos": 0.5332,
+   "spearman": 0.7378,
+   "calSlope": 0.9925
+  },
+  "interval": {
+   "q50": 0.4423,
+   "q80": 0.8435,
+   "q90": 1.1131
+  },
+  "smearing": 1.2072,
+  "refitSD": 0.1298,
+  "splitHalfICC": 0.929,
+  "diagnostics": {
+   "shapiroP": 0.5127,
+   "breuschPaganP": 0.241,
+   "residSD": 0.6066,
+   "vif": {
+    "ov": 1.14,
+    "a": 3.15,
+    "young25": 3.21,
+    "k2": 1.12,
+    "min": 1.52,
+    "lga": 1.43
+   }
+  }
+ },
+ "U2xKPV": {
+  "candidate": "UK_avg",
+  "lam": 100.0,
+  "components": [
+   {
+    "prior": null,
+    "fitted": [
+     "one",
+     "ov",
+     "a",
+     "young25",
+     "k2",
+     "min",
+     "lga"
+    ]
+   },
+   {
+    "prior": "kpv",
+    "fitted": []
+   }
+  ],
+  "n": 89,
+  "players": 77,
+  "formula": {
+   "one": 6.2843,
+   "ov": 0.61215,
+   "a": -0.0518,
+   "young25": 0.06152,
+   "k2": -0.05157,
+   "min": 0.03219,
+   "lga": 0.05596,
+   "kpvraw": 0.5
+  },
+  "ci": {
+   "one": [
+    6.1735,
+    6.4068
+   ],
+   "ov": [
+    0.4871,
+    0.7412
+   ],
+   "a": [
+    -0.0917,
+    -0.0112
+   ],
+   "young25": [
+    -0.0193,
+    0.1411
+   ],
+   "k2": [
+    -0.1178,
+    0.0173
+   ],
+   "min": [
+    0.0014,
+    0.0596
+   ],
+   "lga": [
+    0.0188,
+    0.0895
+   ],
+   "kpvraw": null
+  },
+  "signStable": {
+   "one": 1.0,
+   "ov": 1.0,
+   "a": 0.994,
+   "young25": 0.942,
+   "k2": 0.929,
+   "min": 0.981,
+   "lga": 1.0
+  },
+  "inSample": {
+   "n": 89,
+   "logMAE": 0.49,
+   "RMSLE": 0.6213,
+   "MdAPE": 38.7674,
+   "MAPE": 52.1036,
+   "within20": 26.9663,
+   "within50": 61.7978,
+   "factor2": 77.5281,
+   "bias": -0.0416,
+   "R2oos": 0.5674,
+   "spearman": 0.7759,
+   "calSlope": 1.1519
+  },
+  "lopo": {
+   "n": 89,
+   "logMAE": 0.5016,
+   "RMSLE": 0.6362,
+   "MdAPE": 40.5906,
+   "MAPE": 53.7671,
+   "within20": 24.7191,
+   "within50": 60.6742,
+   "factor2": 75.2809,
+   "bias": -0.0405,
+   "R2oos": 0.5464,
+   "spearman": 0.7606,
+   "calSlope": 1.1333
+  },
+  "interval": {
+   "q50": 0.4171,
+   "q80": 0.7877,
+   "q90": 1.169
+  },
+  "smearing": 1.273,
+  "refitSD": 0.056,
+  "splitHalfICC": 0.983,
+  "diagnostics": {
+   "shapiroP": 0.2518,
+   "breuschPaganP": 0.4558,
+   "residSD": 0.6234,
+   "vif": {
+    "ov": 1.14,
+    "a": 3.15,
+    "young25": 3.21,
+    "k2": 1.12,
+    "min": 1.52,
+    "lga": 1.43
+   }
+  }
+ },
+ "kpvCalibrationCheck": {
+  "candidate": "KPV_cal",
+  "lam": 0.0,
+  "components": [
+   {
+    "prior": null,
+    "fitted": [
+     "one",
+     "lkpv"
+    ]
+   }
+  ],
+  "n": 89,
+  "players": 77,
+  "formula": {
+   "one": 13.08255,
+   "lkpv": 1.00297
+  },
+  "ci": {
+   "one": [
+    12.9105,
+    13.2576
+   ],
+   "lkpv": [
+    0.7641,
+    1.2222
+   ]
+  },
+  "signStable": {
+   "one": 1.0,
+   "lkpv": 1.0
+  },
+  "inSample": {
+   "n": 89,
+   "logMAE": 0.5243,
+   "RMSLE": 0.6881,
+   "MdAPE": 43.0713,
+   "MAPE": 59.4041,
+   "within20": 28.0899,
+   "within50": 57.3034,
+   "factor2": 73.0337,
+   "bias": -0.0,
+   "R2oos": 0.4693,
+   "spearman": 0.6682,
+   "calSlope": 1.0
+  },
+  "lopo": {
+   "n": 89,
+   "logMAE": 0.5365,
+   "RMSLE": 0.7041,
+   "MdAPE": 43.9622,
+   "MAPE": 61.0074,
+   "within20": 26.9663,
+   "within50": 56.1798,
+   "factor2": 71.9101,
+   "bias": -0.0003,
+   "R2oos": 0.4443,
+   "spearman": 0.6528,
+   "calSlope": 0.9728
+  },
+  "interval": {
+   "q50": 0.4341,
+   "q80": 0.9097,
+   "q90": 1.1944
+  },
+  "smearing": 1.2919,
+  "refitSD": 0.0935,
+  "splitHalfICC": 0.951,
+  "diagnostics": {
+   "shapiroP": 0.0889,
+   "breuschPaganP": 0.157,
+   "residSD": 0.692,
+   "vif": {
+    "lkpv": 1.0
+   }
+  }
+ },
+ "worldXonK": {
+  "candidate": "XW_route",
+  "lam": 0.0,
+  "components": [
+   {
+    "prior": "wp",
+    "fitted": [
+     "one",
+     "ov"
+    ]
+   }
+  ],
+  "n": 100,
+  "players": 88,
+  "formula": {
+   "one": 0.52634,
+   "ov": 0.03916,
+   "wp": 1.0
+  },
+  "ci": {
+   "one": [
+    0.3692,
+    0.6732
+   ],
+   "ov": [
+    -0.2266,
+    0.2988
+   ],
+   "wp": null
+  },
+  "signStable": {
+   "one": 1.0,
+   "ov": 0.6
+  },
+  "inSample": {
+   "n": 100,
+   "logMAE": 0.5235,
+   "RMSLE": 0.6621,
+   "MdAPE": 41.6248,
+   "MAPE": 63.7907,
+   "within20": 29.0,
+   "within50": 61.0,
+   "factor2": 70.0,
+   "bias": -0.0,
+   "R2oos": 0.5138,
+   "spearman": 0.7399,
+   "calSlope": 0.8082
+  },
+  "lopo": {
+   "n": 100,
+   "logMAE": 0.5342,
+   "RMSLE": 0.6758,
+   "MdAPE": 42.3544,
+   "MAPE": 65.607,
+   "within20": 29.0,
+   "within50": 60.0,
+   "factor2": 69.0,
+   "bias": 0.0007,
+   "R2oos": 0.4935,
+   "spearman": 0.7341,
+   "calSlope": 0.7935
+  },
+  "interval": {
+   "q50": 0.4645,
+   "q80": 0.8691,
+   "q90": 1.0824
+  },
+  "smearing": 1.2335,
+  "refitSD": 0.0764,
+  "splitHalfICC": 0.978,
+  "diagnostics": {
+   "shapiroP": 0.2027,
+   "breuschPaganP": 0.6239,
+   "residSD": 0.6655,
+   "vif": {
+    "ov": 1.0
+   }
+  }
+ }
+}

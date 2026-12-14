@@ -1860,9 +1860,9 @@ const KMIL_FALLBACK_AGE = 28;        // 병역 확인 불가 한국 선수: 만 
 const KDOM_TIER = "big";
 const KMKT = [["big5", "유럽 빅5"], ["eu_mid", "유럽 중소 · 2부 · MLS"], ["me", "중동"], ["j1", "일본 J1"], ["csl_new", "중국 CSL"], ["j2", "일본 J2"]];
 const KPOS_GROUP = [["all", "전체", []], ["att", "공격수", ["FW", "WG"]], ["mid", "미드필더", ["AM", "CM", "DM"]], ["def", "수비수", ["FB", "CB"]], ["gk", "골키퍼", ["GK"]]];
-const KAGE = [["", "전체"], ["20", "U-20 (20세 이하)"], ["22", "U-22 (22세 이하)"], ["23", "23세 이하"], ["25", "25세 이하"], ["28", "28세 이하"]];
+const KAGE = [["", "전체"], ["20", "U-20 (20세 이하)"], ["22", "U-22 (22세 이하)"]];
 const KVAL = [["", "전체"], ["5", "5억 이상"], ["10", "10억 이상"], ["20", "20억 이상"]];
-const KSORT = [["value_desc", "KPV 높은 순"], ["value_asc", "KPV 낮은 순"], ["age_asc", "나이 어린 순"], ["perf_desc", "활약도 높은 순"], ["minutes_desc", "출전시간 순"]];
+const KSORT = [["value_desc", "예상가 높은 순"], ["value_asc", "예상가 낮은 순"], ["age_asc", "나이 어린 순"], ["perf_desc", "활약도 높은 순"], ["minutes_desc", "출전시간 순"]];
 
 function kpvInput(p) {
   const key = `${p.team}:${p.ko}`;
@@ -1891,6 +1891,15 @@ function kpvInput(p) {
 let KIN = null;
 const kInputs = () => KIN || (KIN = LIVE.map(kpvInput));
 const kCalc = (i, S) => S.t === "g" ? KE.calculateKpvOverseas(i, S.mkt) : KE.calculateKpvDomestic(i, KDOM_TIER);
+// 예상 이적료: 과거 K리그 거래에서 가장 정확했던 방법. 시장가가 있으면 TFM-X, 없으면 KPV (tools/tfm/apply.py)
+const KTF = window.KLTfm || { v: {}, x: { q80: 0 }, kpv: { d: { lo: 0, hi: 0 }, g: { lo: 0, hi: 0 } } };
+function kBest(r, t) {
+  const g = t === "g", x = KTF.v[r.id];
+  if (x) { const v = x[+g], f = Math.exp(KTF.x.q80); return { how: "TFM-X", v, lo: v / f, hi: v * f }; }
+  const v = r.kpv.valueKrw, q = KTF.kpv[g ? "g" : "d"];
+  return { how: "KPV", v, lo: v * Math.exp(q.lo), hi: r.buyoutKrw != null ? Math.min(r.buyoutKrw, v * Math.exp(q.hi)) : v * Math.exp(q.hi) };
+}
+const kPm = b => `−${fmt.n(b.v - b.lo, 1)} / +${fmt.n(b.hi - b.v, 1)}억 <span class="t3">(${fmt.n(b.lo, 1)}~${fmt.n(b.hi, 1)}억)</span>`;
 
 // 화면 상태 <-> URL 쿼리
 const KDEF = { t: "d", mkt: "eu_mid", q: "", amin: null, amax: null, pos: [], lg: [], club: [], mil: [], vmin: null, vmax: null, fa: false, bo: false, sort: "value_desc" };
@@ -1922,7 +1931,7 @@ function kWrite(S, open) {
 }
 const kFilterState = S => ({
   search: "", minAge: S.amin, maxAge: S.amax, positions: S.pos, leagues: S.lg,
-  clubs: S.club.map(id => T[id].ko), militaryStatuses: S.mil, minValueKrw: S.vmin, maxValueKrw: S.vmax,
+  clubs: S.club.map(id => T[id].ko), militaryStatuses: S.mil, minValueKrw: null, maxValueKrw: null,
   onlyExpiringContract: S.fa, onlyWithBuyout: S.bo, sortBy: S.sort,
 });
 const kWon = v => `${fmt.n(v, 1)}억 원`;
@@ -1945,7 +1954,7 @@ function viewKpv(view) {
   const ages=kInputs().map(i=>i.p.ageYears).filter(Number.isFinite);
   const ageMax=Math.max(...ages), ageMin=Math.min(...ages);
   document.title = "KPV 선수가치 · K리그 컬러스";
-  view.innerHTML=pageHead(view,"value","","조건별 계산 KPV",`${tip("kpv","기존 KPV")} · ${tip("mContract","잔여 계약 1.5년 가정")} · ${tip("range","기준액 ±20%")} · 1유로 1,600원 고정`)+`
+  view.innerHTML=pageHead(view,"value","","조건별 계산 KPV",`${tip("best","가장 정확한 방법")} · ${tip("err80","± 오차 범위 80%")} · 1유로 1,600원 고정`)+`
   ${QS.has("fa")||QS.has("bo")?'<p class="meta" role="status">공개 자료가 없어 FA·바이아웃 조건을 해제했습니다.</p>':""}
   <div class="k-stick" id="k-stick">
     <div class="seg k-track" id="k-track" role="tablist" aria-label="시장 기준">
@@ -1976,7 +1985,7 @@ function viewKpv(view) {
         <div class="chips" id="k-clubs"></div></div>
       <div class="fsec"><h3>${tip("mMil","병역")} · 확인 자료만 필터 적용</h3>
         <div class="chips" id="k-mil"><button class="chip" data-v="">전체</button>${Object.entries(KMIL_KO).map(([k, l]) => `<button class="chip" data-v="${k}">${l}</button>`).join("")}</div></div>
-      <div class="fsec"><h3>${tip("kpv","예상 이적료")}</h3>
+      <div class="fsec"><h3>${tip("best","예상 이적료")}</h3>
         <div class="chips" id="k-val">${KVAL.map(([v, l]) => `<button class="chip" data-v="${v}">${l}</button>`).join("")}</div>
         <div class="rng"><input class="inp num" type="number" id="k-vmin" min="0" step="1" placeholder="최소 억" aria-label="최소 몸값(억원)">
           <input class="inp num" type="number" id="k-vmax" min="0" step="1" placeholder="최대 억" aria-label="최대 몸값(억원)"></div>
@@ -1993,6 +2002,8 @@ function viewKpv(view) {
   </div>
   <section class="card"><div class="card-h"><h2>KPV 읽는 법</h2><span class="meta">자료 기준 ${esc(KSUP.asOf || D.built)}</span></div>
     <div class="prose">
+      <p><b>예상 이적료</b>는 과거 K리그 실제 이적 거래에서 가장 정확했던 방법으로 보여 줍니다. Transfermarkt 시장가가 있는 선수 ${fmt.n(Object.keys(KTF.v).length)}명은 ${tip("tfmx","TFM-X")}, 나머지는 KPV입니다. 같은 거래 68건에서 TFM-X는 중앙 오차 37%, KPV는 40%였습니다. TFM-X는 해외 행선지를 나누지 않아 해외 기준에서는 매수 시장을 바꿔도 값이 같습니다.</p>
+      <p><b>± 오차 범위</b>는 과거 거래 10건 중 8건의 실제 이적료가 들어간 범위입니다. TFM-X는 예상가의 ${fmt.n(1 / Math.exp(KTF.x.q80), 2)}~${fmt.n(Math.exp(KTF.x.q80), 2)}배(거래 ${KTF.x.n}건), KPV는 국내 ${fmt.n(Math.exp(KTF.kpv.d.lo), 2)}~${fmt.n(Math.exp(KTF.kpv.d.hi), 2)}배(${KTF.kpv.d.n}건), 해외 ${fmt.n(Math.exp(KTF.kpv.g.lo), 2)}~${fmt.n(Math.exp(KTF.kpv.g.hi), 2)}배(${KTF.kpv.g.n}건)입니다. KPV는 국내 이적을 높게, 해외 이적을 낮게 잡는 경향이 있어 범위가 한쪽으로 치우칩니다. <a href="https://github.com/leeandlee0713/FCY/blob/claude/brave-lamport-jo5t6s/kleague/tools/tfm/README.md" target="_blank" rel="noopener">검증 방법 ↗</a></p>
       <p><b>KPV = 기준가 × 활약도 × 연령 × 포지션 × 계약 × 병역 × 국제무대 × 시장계수</b> (국내 트랙은 매각 압박 계수 포함). 기준가는 K리그1 국내 7.94억 · 해외 11.63억이고 K리그2는 각각 0.914배 · 0.716배입니다. 기존 계산식의 검증 원자료는 확보되지 않았습니다. <a href="#/value?method=1">별도로 검증한 이적료 추정 보기 →</a></p>
       <p><b>활약도(0~100)</b>는 사이트 DB의 평점·출전시간·득점·도움·클린시트(골키퍼)와 2026 시상식 수상으로 자동 계산합니다. 평점은 이 사이트의 모델 평점(ADIDAS POINT 포함)이고, 필드 선수의 팀 클린시트는 DB에 없어 0으로 넣습니다.</p>
       <p><b>보완 자료</b> 병역(아시안게임 금메달·상무 복무), 국제무대(2026 월드컵·11월 A매치·U-23 아시안컵·아시안게임), 수상(2026 K리그 대상)은 공개 기사로 채웠습니다.
@@ -2055,26 +2066,29 @@ function viewKpv(view) {
     return c;
   }
   function draw() {
-    const rows=kInputs().filter(i=>!i.p.identityReview && (!S.q.trim() || matching(i.p,S.q.trim())) && (!S.mil.length||(!i.isMilitaryEstimated&&i.p.nat!=="?")) && ((S.amin==null&&S.amax==null)||i.p.ageYears!=null)).map(i=>({...i,age:i.p.ageYears,kpv:kCalc(i,S)}));
-    const res = KE.filterAndSortPlayers(rows, kFilterState(S));
-    if(S.sort==="age_asc")res.sort((a,b)=>(a.age??999)-(b.age??999));
+    const rows=kInputs().filter(i=>!i.p.identityReview && (!S.q.trim() || matching(i.p,S.q.trim())) && (!S.mil.length||(!i.isMilitaryEstimated&&i.p.nat!=="?")) && ((S.amin==null&&S.amax==null)||i.p.ageYears!=null)).map(i=>{const r={...i,age:i.p.ageYears,kpv:kCalc(i,S)};r.best=kBest(r,S.t);return r;});
+    const res = KE.filterAndSortPlayers(rows, kFilterState(S)).filter(r=>(S.vmin==null||r.best.v>=S.vmin)&&(S.vmax==null||r.best.v<=S.vmax));
+    if(S.sort==="age_asc")res.sort((a,b)=>(a.age??999)-(b.age??999)||b.best.v-a.best.v);
+    if(S.sort==="value_desc")res.sort((a,b)=>b.best.v-a.best.v);
+    if(S.sort==="value_asc")res.sort((a,b)=>a.best.v-b.best.v);
     const chips = activeChips();
     $("#k-count", view).innerHTML = `총 <b>${fmt.n(res.length)}</b>개 기록`;
     $("#k-chips", view).innerHTML = chips.map(([l], i) => `<button class="chip on" data-i="${i}" aria-label="${esc(l)} 필터 해제">${esc(l)} ×</button>`).join("");
     $$("#k-chips .chip", view).forEach(b => b.onclick = () => { chips[+b.dataset.i][1](); update(); });
     $("#k-reset", view).disabled = !chips.length;
-    const top = Math.max(1, ...res.map(r => r.kpv.valueKrw));
+    const top = Math.max(1, ...res.map(r => r.best.v));
     listEl.innerHTML = !res.length ? `<p class="empty">조건에 맞는 선수가 없습니다.</p>` : `
-      <div class="tbl-wrap"><table class="tbl k-tbl"><thead><tr><th>#</th><th>선수</th><th>팀</th><th class="r">나이</th><th>${tip("mMil","병역")}</th><th class="r">${tip("mPerf","활약도")}</th><th class="r">출전</th><th style="width:30%">${S.t === "g" ? "KPV-G" : "KPV-D"} · ${esc(kMarketLabel(S))}</th></tr></thead><tbody>
+      <div class="tbl-wrap"><table class="tbl k-tbl"><thead><tr><th>#</th><th>선수</th><th>팀</th><th class="r">나이</th><th>${tip("mMil","병역")}</th><th class="r">${tip("mPerf","활약도")}</th><th class="r">출전</th><th style="width:30%">${tip("best","예상 이적료")} · ${esc(kMarketLabel(S))} <span class="t3">${tip("err80","±80%")}</span></th></tr></thead><tbody>
       ${res.slice(0, shown).map((r, i) => `<tr class="link" data-id="${esc(r.id)}" tabindex="0">
         <td class="rank-n">${i + 1}</td>
         <td>${pname(r.p, `${T[r.team].short} · ${posLabel(r.position)} · ${r.league === "k2" ? "K리그2" : "K리그1"}${r.p.postseason?" · PO 포함":""}${r.intlLevel !== "none" ? ` · ${KINTL_KO[r.intlLevel]}` : ""}${r.awardTier !== "none" ? ` · ${KAWARD_KO[r.awardTier]}` : ""}`)}</td>
         <td>${teamTag(r.team)}</td><td class="r num">${ageText(r.p)}</td>
         <td>${milLabel(r)}${dot(r.isMilitaryEstimated)}</td>
         <td class="r num">${r.perfScore}</td><td class="r num t2">${fmt.n(r.minutes)}${!r.p.regular?" 추정":""}</td>
-        <td><div class="k-val"><span class="k-fig" data-qa="kpv-amount">${kWon(r.kpv.valueKrw)}</span><span class="t3 num">(${kEur(r.kpv.valueEurM)})</span></div>
-          ${bar(r.kpv.valueKrw, top, i < 3 && S.sort === "value_desc" ? ACC : "rgba(255,255,255,.42)")}
-          <div class="k-rng t3">기준액 ±20% ${fmt.n(r.kpv.rangeMinKrw, 1)}~${fmt.n(r.kpv.rangeMaxKrw, 1)}억 ${kBadges(r)}</div></td></tr>`).join("")}
+        <td><div class="k-val"><span class="k-fig" data-qa="kpv-amount">${kWon(r.best.v)}</span><span class="pill k-how">${r.best.how}</span></div>
+          <div class="k-pm num">${kPm(r.best)}</div>
+          ${bar(r.best.v, top, i < 3 && S.sort === "value_desc" ? ACC : "rgba(255,255,255,.42)")}
+          <div class="k-rng t3">${r.best.how === "KPV" ? "" : `KPV ${fmt.n(r.kpv.valueKrw, 1)}억 `}${kBadges(r)}</div></td></tr>`).join("")}
       </tbody></table></div>
       ${res.length > shown ? `<div style="text-align:center;margin-top:16px"><button class="btn" id="k-more">더 보기 (${fmt.n(res.length - shown)}명 남음)</button></div>` : ""}`;
     $$("tr[data-id]", listEl).forEach(tr => {
@@ -2111,7 +2125,8 @@ function viewKpv(view) {
     openId = id; kWrite(S, openId);
     const r = { ...i, kpv: kCalc(i, S) };
     const dTrack = KE.calculateKpvDomestic(i, KDOM_TIER), gTrack = KE.calculateKpvOverseas(i, S.mkt);
-    const b = r.kpv.breakdown;
+    const b = r.kpv.breakdown, best = kBest(r, S.t);
+    const dB = kBest({ ...r, kpv: dTrack }, "d"), gB = kBest({ ...r, kpv: gTrack }, "g");
     const L = Math.log(2.2);
     let run = 1;
     const fRows = KF.filter(([k]) => b[k] != null && k !== "mTier").map(([k, l, unit]) => {
@@ -2124,18 +2139,19 @@ function viewKpv(view) {
     const p = r.p;
     modal.innerHTML = `<div class="k-m">
       <header class="k-m-h"><div>
-        <div class="eyebrow">${S.t === "g" ? `KPV-G · 해외 진출 · ${esc(KMKT.find(([k]) => k === S.mkt)[1])}` : "KPV-D · 국내 이적"}</div>
+        <div class="eyebrow">예상 이적료 · ${esc(kMarketLabel(S))}</div>
         <h2 id="k-m-title">${esc(p.ko)}</h2>
         <p class="t2">${teamTag(p.team)} · ${posLabel(r.position)} ${KPOS_KO[r.position]} · ${ageText(p)} · ${r.league === "k2" ? "K리그2" : "K리그1"}</p></div>
         <button class="x-btn" id="k-m-x" aria-label="닫기">×</button></header>
-      <div class="k-m-val"><span class="k-big">${fmt.n(r.kpv.valueKrw, 1)}<small>억 원</small></span><span class="t2 num">(${kEur(r.kpv.valueEurM)})</span></div>
-      <p class="k-m-rng">${tip("range","기준액 ±20%")} <b class="num">${fmt.n(r.kpv.rangeMinKrw, 1)} ~ ${fmt.n(r.kpv.rangeMaxKrw, 1)}억</b> <span class="t3">(모델 추정${r.kpv.isBuyoutCapped ? ", 바이아웃으로 상한" : ""})</span></p>
-      <div class="k-m-badges">${kBadges(r, true)}</div>
+      <div class="k-m-val"><span class="k-big">${fmt.n(best.v, 1)}<small>억 원</small></span><span class="pill k-how">${best.how}</span></div>
+      <p class="k-m-rng">${tip("err80","± 오차 범위 80%")} <b class="num">${kPm(best)}</b></p>
+      <p class="note">${best.how === "TFM-X" ? `Transfermarkt 시장가가 있어 과거 K리그 거래에서 가장 정확했던 ${tip("tfmx","TFM-X")}로 보여 줍니다.${S.t === "g" ? " TFM-X는 해외 행선지를 나누지 않습니다." : ""}` : "Transfermarkt 시장가가 없어 KPV로 보여 줍니다."}</p>
       <div class="k-m-tracks">
-        <div class="${S.t === "d" ? "on" : ""}"><span class="t3">국내 KPV-D</span><b class="num">${kWon(dTrack.valueKrw)}</b></div>
-        <div class="${S.t === "g" ? "on" : ""}"><span class="t3">해외 KPV-G · ${esc(KMKT.find(([k]) => k === S.mkt)[1])}</span><b class="num">${kWon(gTrack.valueKrw)}</b></div>
+        <div class="${S.t === "d" ? "on" : ""}"><span class="t3">국내 이적 · ${dB.how}</span><b class="num">${kWon(dB.v)}</b><span class="t3 num">${fmt.n(dB.lo, 1)}~${fmt.n(dB.hi, 1)}억</span></div>
+        <div class="${S.t === "g" ? "on" : ""}"><span class="t3">해외 진출 · ${gB.how === "KPV" ? esc(KMKT.find(([k]) => k === S.mkt)[1]) + " · " : ""}${gB.how}</span><b class="num">${kWon(gB.v)}</b><span class="t3 num">${fmt.n(gB.lo, 1)}~${fmt.n(gB.hi, 1)}억</span></div>
       </div>
-      <h3 class="k-m-sec">가치 산출 요인 분해</h3>
+      <h3 class="k-m-sec">조건별 ${S.t === "g" ? "KPV-G" : "KPV-D"} <span class="num">${kWon(r.kpv.valueKrw)}</span> <span class="t3 num">(${kEur(r.kpv.valueEurM)})</span></h3>
+      <div class="k-m-badges">${kBadges(r, true)}</div>
       <p class="note">${tip("vBase","기준가")}에 ${tip("mult","계수")}를 차례로 곱합니다. 막대는 1.0 기준 위(청록)·아래(분홍) 정도, 오른쪽은 누적 금액입니다.</p>
       <div class="k-fs">${fRows}
         <div class="k-f total"><span class="k-fl">산출값</span><span class="k-fw t3">${r.kpv.isBuyoutCapped ? `바이아웃 ${fmt.n(r.buyoutKrw, 1)}억으로 상한` : "소수 첫째 자리 반올림"}</span><span></span><span></span><span class="k-fc num">${fmt.n(r.kpv.valueKrw, 1)}억</span></div></div>
