@@ -68,5 +68,64 @@ begin
   delete from public.lesson_progress where id=entry_a;
   if not found then raise exception 'Teacher cannot delete progress'; end if;
 end $$;
+
+-- Lesson summaries: the teacher and the classroom's own student can write; nobody else can read.
+do $$
+declare
+  room_a uuid := '5dcc0013-cb43-46f8-8737-57170b407906';
+  room_b uuid := '7694914a-cf07-4663-808b-10d2f1b5f874';
+  teacher uuid := 'f26dea34-4934-430e-b8f0-2edd7bec861f';
+  student_a uuid := '5f7e06c2-f3b0-4bfc-80a1-7728878539ce';
+  sum_t uuid;
+  sum_a uuid;
+  sum_b uuid;
+begin
+  perform set_config('request.jwt.claim.sub', teacher::text, true);
+  insert into public.lesson_summaries(student_id, title, days) values (room_a, 'T', '[]') returning id into sum_t;
+  insert into public.lesson_summaries(student_id, title, days) values (room_b, 'B', '[]') returning id into sum_b;
+
+  perform set_config('request.jwt.claim.sub', student_a::text, true);
+  insert into public.lesson_summaries(student_id, title, days, created_by)
+    values (room_a, 'A', '[{"dayTitle":"1"}]', teacher) returning id into sum_a;
+  if (select created_by from public.lesson_summaries where id = sum_a) <> student_a then raise exception 'created_by was spoofed'; end if;
+  if (select count(*) from public.lesson_summaries where id in (sum_t, sum_a, sum_b)) <> 2 then raise exception 'Summary isolation failed for A'; end if;
+  update public.lesson_summaries set title = 'A edited', student_id = room_b where id = sum_a;
+  if (select student_id from public.lesson_summaries where id = sum_a) <> room_a then raise exception 'Student moved a summary to another room'; end if;
+  update public.lesson_summaries set title = 'T edited by A' where id = sum_t;
+  if not found then raise exception 'Student cannot edit own room summary'; end if;
+  update public.lesson_summaries set title = 'hijack' where id = sum_b;
+  if found then raise exception 'Student edited another room summary'; end if;
+  delete from public.lesson_summaries where id = sum_b;
+  if found then raise exception 'Student deleted another room summary'; end if;
+  begin
+    insert into public.lesson_summaries(student_id, title, days) values (room_b, 'X', '[]');
+    raise exception 'Student inserted into another room';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.lesson_summaries(student_id, title, days) values (room_a, 'X', '{}');
+    raise exception 'Non-array days accepted';
+  exception when check_violation then null;
+  end;
+
+  perform set_config('request.jwt.claim.sub', '9446cf80-3056-4be7-9805-21839a989974', true);
+  if exists (select from public.lesson_summaries where id in (sum_t, sum_a)) then raise exception 'B sees A summaries'; end if;
+  if not exists (select from public.lesson_summaries where id = sum_b) then raise exception 'B cannot see own summary'; end if;
+  perform set_config('request.jwt.claim.sub', '60542538-ca2e-450c-b604-04ba29407e2b', true);
+  if exists (select from public.lesson_summaries) then raise exception 'Member sees summaries'; end if;
+  begin
+    insert into public.lesson_summaries(student_id, title, days) values (room_a, 'M', '[]');
+    raise exception 'Member inserted a summary';
+  exception when insufficient_privilege then null;
+  end;
+  if has_table_privilege('anon', 'public.lesson_summaries', 'select,insert,update,delete') then raise exception 'Visitor has summary access'; end if;
+
+  perform set_config('request.jwt.claim.sub', student_a::text, true);
+  delete from public.lesson_summaries where id = sum_a;
+  if not found then raise exception 'Student cannot delete own room summary'; end if;
+  perform set_config('request.jwt.claim.sub', teacher::text, true);
+  delete from public.lesson_summaries where id in (sum_t, sum_b);
+  if (select count(*) from public.lesson_summaries where id in (sum_t, sum_b)) <> 0 then raise exception 'Teacher cannot delete summaries'; end if;
+end $$;
 rollback;
-select 'PASS: notes and progress CRUD, student A/B isolation, draft privacy, member/visitor denial, student write denial. Fixtures rolled back.' as result;
+select 'PASS: notes, progress and summaries CRUD, student A/B isolation, draft privacy, member/visitor denial, student write denial. Fixtures rolled back.' as result;

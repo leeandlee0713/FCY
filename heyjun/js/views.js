@@ -1,6 +1,7 @@
 import { isDialogueMaterial, materialDialogue } from './material-dialogue.js';
 import { classroomList } from './classroom-notes.js';
 import { lessonProgress } from './lesson-progress.js';
+import { lessonSummary } from './lesson-summary.js';
 // 화면들. 각 함수는 { title, html, mount(root) } 를 돌려준다.
 import { $, $$, esc, bi, toast, fmtDate, fmtSize, safeUrl, submitWith, LEVELS, CATEGORIES, CLASS_CATEGORIES, TOPICS } from './util.js';
 import { store } from './store.js';
@@ -245,7 +246,8 @@ export async function lessons() {
 export async function classroom(id, query = {}) {
   if (!store.user) return forbidden(bi('학생 전용 수업실입니다. 로그인해 주세요.', 'This is a private classroom. Please log in.'));
   const progress = query.cat === 'progress';
-  const data = await store.getStudent(id, { includeMaterials: !progress });
+  const summary = query.cat === 'summary';
+  const data = await store.getStudent(id, { includeMaterials: !progress && !summary });
   if (!data) return forbidden(bi('이 수업실은 해당 학생과 강사만 볼 수 있습니다.', 'Only this student and the teacher can open this classroom.'));
   const isTeacher = store.user.role === 'teacher';
   const { student, materials } = data;
@@ -254,6 +256,12 @@ export async function classroom(id, query = {}) {
   if (progress) {
     const tracker = lessonProgress(student, await store.listLessonProgress(id), isTeacher);
     return { title: `${student.name} 수업진도`, html: page(head, tracker.html), mount: tracker.mount };
+  }
+  if (summary) {
+    let rows = [], loadError = '';
+    try { rows = await store.listLessonSummaries(id); } catch (e) { loadError = e.message; }
+    const notebook = lessonSummary(student, rows, query, loadError);
+    return { title: `${student.name} 수업내용정리`, html: page(head, notebook.html), mount: notebook.mount };
   }
   const notes = classroomList(id, await store.listClassroomNotes(id), query, isTeacher);
   const fileById = new Map(materials.flatMap((m) => m.files).map((f) => [f.id, f]));

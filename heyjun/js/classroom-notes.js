@@ -4,11 +4,13 @@ import { esc, bi, CLASS_CATEGORIES } from './util.js';
 export function classroomFilters(studentId, cat, teacher) {
   const base = `#/lessons/${studentId}`;
   const { lesson, ...otherNotes } = CLASS_CATEGORIES;
-  const tabs = { lesson, progress: ['수업진도', 'Progress'], ...otherNotes };
+  const tabs = { lesson, progress: ['수업진도', 'Progress'], summary: ['수업내용정리', 'Lesson Summary'], ...otherNotes };
   return `<div class="filters classroom-filters"><div class="chips" role="group" aria-label="카테고리">
     <a class="chip" href="${base}" ${cat ? '' : 'aria-current="true"'}>${bi('전체', 'All')}</a>
     ${Object.entries(tabs).map(([k, v]) => `<a class="chip" href="${base}?cat=${k}" ${cat === k ? 'aria-current="true"' : ''}>${bi(...v)}</a>`).join('')}
-  </div>${!teacher ? '' : cat === 'progress'
+  </div>${cat === 'summary'
+    ? `<button type="button" class="btn btn-primary" id="summary-new">+ ${bi('새 정리', 'New summary')}</button>`
+    : !teacher ? '' : cat === 'progress'
     ? `<button type="button" class="btn btn-primary" id="progress-add">+ ${bi('진도 추가', 'Add entry')}</button>`
     : `<a class="btn btn-primary" href="${base}/notes/new">+ ${bi('새 자료 작성', 'New note')}</a>`}</div>`;
 }

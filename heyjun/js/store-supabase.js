@@ -155,6 +155,30 @@ export async function createLiveStore({ url, key }) {
       ok(await sb.from('lesson_progress').delete().eq('student_id', studentId).eq('id', id).select('id').single());
     },
 
+    // 수업내용정리: 강사와 해당 수업실 학생만 읽고 쓴다(RLS).
+    async listLessonSummaries(studentId) {
+      if (!user || !isId(studentId)) return [];
+      return ok(await sb.from('lesson_summaries').select('*').eq('student_id', studentId)
+        .order('updated_at', { ascending: false }));
+    },
+    async saveLessonSummary(studentId, { id, title, sources, days, model }) {
+      const fields = { title, sources, days, model };
+      const table = sb.from('lesson_summaries');
+      const result = id ? table.update(fields).eq('student_id', studentId).eq('id', id)
+        : table.insert({ ...fields, student_id: studentId });
+      return ok(await result.select().single());
+    },
+    async deleteLessonSummary(studentId, id) {
+      ok(await sb.from('lesson_summaries').delete().eq('student_id', studentId).eq('id', id).select('id').single());
+    },
+    // Edge Function(서버 프록시) 호출 주소와 로그인 토큰
+    functionUrl: (name) => `${url}/functions/v1/${name}`,
+    async functionHeaders() {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) throw new Error('로그인이 필요합니다. Please log in.');
+      return { Authorization: `Bearer ${data.session.access_token}`, apikey: key };
+    },
+
     // Private classroom notes use their own RLS-protected table, never public resources.
     async listClassroomNotes(studentId) {
       if (!user || !isId(studentId)) return [];

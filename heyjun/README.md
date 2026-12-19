@@ -145,3 +145,42 @@ DB advisor에 새 테이블 관련 경고는 없었다. 기존 [강사 확인이
 - 주소는 `#/lessons/<student-id>?cat=progress`다. 구글 시트에서는 양식만 참고했다. 학생별 기록은 `public.lesson_progress`에 저장되며 수업실을 삭제하면 함께 삭제된다.
 - 기존 설치에는 `supabase/migrations/20261219071028_lesson_progress.sql`을 한 번 적용한다. 운영 DB에는 적용했다. 새 설치는 `schema.sql`에 포함돼 있다.
 - `node heyjun/tests/progress.cjs`로 데모 화면을 검증한다. `tests/classroom-rls.sql`은 진도와 수업자료의 학생별 접근 및 쓰기 권한을 검사한 뒤 테스트 데이터를 롤백한다.
+
+### 수업내용정리 (Gemini)
+
+학생 수업실의 **수업내용정리 Lesson Summary** 탭(`#/lessons/<student-id>?cat=summary`)에서 수업 원고를 올리면 Gemini가 일차(파일)별로 **① 핵심 문법 및 문형 ② 주제별 어휘 및 표현(표) ③ 실전 예문 및 회화 ④ 표현 노트** 4개 섹션으로 정리한다.
+
+- 원고 불러오기: **파일**(`.txt` `.md` `.docx` `.pdf` 여러 개), **폴더**(하위 폴더 포함, 숨김 파일 제외), 끌어다 놓기, **붙여넣기**. 목록은 파일명순(숫자 크기순)·수정일순으로 정렬하고 하나씩 뺄 수 있다. 텍스트는 UTF-8이 깨지면 EUC-KR로 다시 읽는다. `.docx`는 브라우저에서 본문만 꺼내고, `.pdf`는 Gemini에 파일 그대로 보낸다(15MB까지). 외부 라이브러리는 쓰지 않는다.
+- 작은 텍스트 파일은 약 24,000자씩 묶어 한 번에 요청하고 각 파일 앞에 `[파일: 이름]`과 `---`를 넣어 파일별 일차로 나뉘게 한다. PDF는 파일마다 한 번 요청한다. 일부가 실패해도 나머지 결과는 남기고 실패한 파일을 표시한다.
+- 결과는 먼저 **미리보기**로 보이고 **저장**해야 보관된다. 저장본은 **수정**(문법·예문·노트는 빈 줄로 항목 구분, 어휘는 `주제 | 한국어 | 뜻 | 참고`), **마크다운 복사**, **인쇄·PDF**, **삭제**를 지원한다. 원본 파일은 저장하지 않는다.
+- 저장소는 `public.lesson_summaries`(수업실마다 여러 개, `days`는 JSON). 강사와 **해당 수업실 학생**이 읽고 만들고 고치고 지울 수 있다. 다른 학생·회원·방문자는 읽을 수 없다. 작성자·작성 시각·수업실은 서버 트리거가 정해 바꿀 수 없다. 수업실을 지우면 함께 지워진다.
+- 기존 설치에는 `supabase/migrations/20261219074513_lesson_summaries.sql`을 한 번 적용한다. 새 설치는 `schema.sql`에 포함돼 있다. 표가 없으면 화면에 안내가 뜨고 정리·복사·인쇄만 된다.
+
+**Gemini 모델과 키**
+
+- 모델은 `js/config.js`의 `GEMINI_MODEL`(기본 `gemini-3.8-flash`)과 `GEMINI_MODELS` 목록에서 정한다. 사용자는 화면의 **Gemini 설정**에서 바꿀 수 있다(예: `gemini-3.5-flash-lite`).
+- 호출은 `https://generativelanguage.googleapis.com/v1beta/models/<모델>:generateContent`에 `x-goog-api-key` 헤더로 보내고, `responseMimeType: application/json` + `responseSchema`로 고정 구조를 받는다(`js/gemini-summary.js`).
+- 기본(`GEMINI_PROXY = false`): 사이트 코드에는 키가 없다. 각 사용자가 **Gemini 설정**에 입력한 키를 이 브라우저 localStorage에 **계정별로** 저장해 호출한다. 공용 컴퓨터에서는 **키 삭제**를 누른다.
+- 서버 키로 바꾸려면(학생이 키 없이 쓰게 하려면) `supabase/functions/lesson-summary`를 배포한다. 이 함수는 로그인한 강사·학생만 받고, 서버 시크릿 `GEMINI_API_KEY`로 Gemini를 부른다.
+
+```bash
+supabase secrets set GEMINI_API_KEY=발급받은_키 --project-ref reccmjdcnmpqkplagiiz
+```
+
+```bash
+supabase functions deploy lesson-summary --project-ref reccmjdcnmpqkplagiiz
+```
+
+  배포 후 `js/config.js`의 `GEMINI_PROXY`를 `true`로 바꿔 푸시한다.
+
+검증:
+
+```bash
+node --test heyjun/tests/summary.test.mjs
+```
+
+```bash
+node heyjun/tests/summary.cjs
+```
+
+`summary.test.mjs`는 형식 변환·마크다운·docx/EUC-KR 읽기·묶음·Gemini 요청 모양과 오류 문구를, `summary.cjs`는 데모 저장소에서 Gemini 응답을 가짜로 바꿔 탭·키 설정·파일/폴더/끌어다 놓기/붙여넣기·정렬·미리보기·저장·수정·복사·인쇄·권한·390~1440px 화면을 확인한다. `tests/classroom-rls.sql`에 정리본의 학생 A/B 격리, 학생 본인 수업실 쓰기 허용, 다른 수업실·회원 쓰기 거절, 작성자 위조 방지 검사를 더했다.

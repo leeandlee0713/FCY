@@ -64,6 +64,7 @@ export async function createLocalStore() {
   if (!db || !db.users) db = seed();
   db.classroomNotes ||= [];
   db.lessonProgress ||= [];
+  db.lessonSummaries ||= [];
   const save = () => localStorage.setItem(KEY, JSON.stringify(db));
   save();
 
@@ -144,6 +145,7 @@ export async function createLocalStore() {
       db.students = db.students.filter((s) => s.id !== id);
       db.classroomNotes = db.classroomNotes.filter((r) => r.student_id !== id);
       db.lessonProgress = db.lessonProgress.filter((r) => r.student_id !== id);
+      db.lessonSummaries = db.lessonSummaries.filter((r) => r.student_id !== id);
       save();
     },
     async linkStudent(id, email) {
@@ -208,6 +210,28 @@ export async function createLocalStore() {
     async deleteLessonProgress(studentId, id) {
       needTeacher();
       db.lessonProgress = db.lessonProgress.filter(r => r.id !== id || r.student_id !== studentId);
+      save();
+    },
+
+    // 수업내용정리: 강사와 해당 수업실 학생이 읽고 쓴다.
+    async listLessonSummaries(studentId) {
+      if (!canSeeStudent(db.students.find(s => s.id === studentId))) return [];
+      return db.lessonSummaries.filter(r => r.student_id === studentId)
+        .sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map(r => structuredClone(r));
+    },
+    async saveLessonSummary(studentId, { id, title, sources, days, model }) {
+      if (!canSeeStudent(db.students.find(s => s.id === studentId))) throw new Error('권한이 없습니다. You do not have permission.');
+      const previous = id && db.lessonSummaries.find(r => r.id === id && r.student_id === studentId);
+      if (id && !previous) throw new Error('정리본이 없습니다. Summary not found.');
+      const row = { title, sources, days, model, id: id || uid(), student_id: studentId,
+        created_by: previous ? previous.created_by : me().id, created_at: previous?.created_at || now(), updated_at: now() };
+      if (previous) Object.assign(previous, row); else db.lessonSummaries.push(row);
+      save();
+      return structuredClone(row);
+    },
+    async deleteLessonSummary(studentId, id) {
+      if (!canSeeStudent(db.students.find(s => s.id === studentId))) throw new Error('권한이 없습니다. You do not have permission.');
+      db.lessonSummaries = db.lessonSummaries.filter(r => r.id !== id || r.student_id !== studentId);
       save();
     },
 
