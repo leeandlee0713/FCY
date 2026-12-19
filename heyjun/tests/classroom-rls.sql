@@ -29,5 +29,44 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','f26dea34-4934-430e-b8f0-2edd7bec861f',true);
 delete from public.classroom_notes where id='b274b38c-1559-4e02-aa7d-49f92b3556e7';
 do $$ begin if not (not exists(select 1 from public.classroom_notes where id='b274b38c-1559-4e02-aa7d-49f92b3556e7')) then raise exception 'Teacher delete failed'; end if; end $$;
+
+-- The progress tracker shares the same two private classrooms, but has no drafts.
+do $$
+declare
+  room_a uuid := '5dcc0013-cb43-46f8-8737-57170b407906';
+  room_b uuid := '7694914a-cf07-4663-808b-10d2f1b5f874';
+  entry_a uuid;
+  entry_b uuid;
+begin
+  insert into public.lesson_progress(student_id, lesson_date, status, lesson)
+    values (room_a, current_date, 'not_started', 'A') returning id into entry_a;
+  insert into public.lesson_progress(student_id, lesson_date, status, lesson)
+    values (room_b, current_date, 'absent', 'B') returning id into entry_b;
+  update public.lesson_progress set status='done', homework_type='writing', homework='A1' where id=entry_a;
+  if not found then raise exception 'Teacher cannot update progress'; end if;
+
+  perform set_config('request.jwt.claim.sub','5f7e06c2-f3b0-4bfc-80a1-7728878539ce',true);
+  if not exists (select from public.lesson_progress where id=entry_a and homework='A1')
+    or exists (select from public.lesson_progress where id=entry_b) then raise exception 'Progress isolation failed for A'; end if;
+  begin
+    insert into public.lesson_progress(student_id, lesson_date, status, lesson) values (room_a,current_date,'late','X');
+    raise exception 'Student inserted progress';
+  exception when insufficient_privilege then null;
+  end;
+  update public.lesson_progress set status='late' where id=entry_a;
+  if found then raise exception 'Student edited progress'; end if;
+  delete from public.lesson_progress where id=entry_a;
+  if found then raise exception 'Student deleted progress'; end if;
+
+  perform set_config('request.jwt.claim.sub','9446cf80-3056-4be7-9805-21839a989974',true);
+  if not exists (select from public.lesson_progress where id=entry_b)
+    or exists (select from public.lesson_progress where id=entry_a) then raise exception 'Progress isolation failed for B'; end if;
+  perform set_config('request.jwt.claim.sub','60542538-ca2e-450c-b604-04ba29407e2b',true);
+  if exists (select from public.lesson_progress where id in (entry_a,entry_b)) then raise exception 'Member sees progress'; end if;
+  if has_table_privilege('anon','public.lesson_progress','select,insert,update,delete') then raise exception 'Visitor has progress access'; end if;
+  perform set_config('request.jwt.claim.sub','f26dea34-4934-430e-b8f0-2edd7bec861f',true);
+  delete from public.lesson_progress where id=entry_a;
+  if not found then raise exception 'Teacher cannot delete progress'; end if;
+end $$;
 rollback;
-select 'PASS: teacher CRUD, student A/B isolation, draft privacy, member/visitor denial, student write denial. Fixtures rolled back.' as result;
+select 'PASS: notes and progress CRUD, student A/B isolation, draft privacy, member/visitor denial, student write denial. Fixtures rolled back.' as result;

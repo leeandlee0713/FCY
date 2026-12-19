@@ -63,6 +63,7 @@ export async function createLocalStore() {
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { db = null; }
   if (!db || !db.users) db = seed();
   db.classroomNotes ||= [];
+  db.lessonProgress ||= [];
   const save = () => localStorage.setItem(KEY, JSON.stringify(db));
   save();
 
@@ -116,9 +117,10 @@ export async function createLocalStore() {
       return db.students.filter(canSeeStudent).map((s) => ({ ...s,
         linked_email: isTeacher() ? (db.users.find((u) => u.id === s.user_id)?.email || '') : undefined }));
     },
-    async getStudent(id) {
+    async getStudent(id, { includeMaterials = true } = {}) {
       const s = db.students.find((x) => x.id === id);
       if (!canSeeStudent(s)) return null;
+      if (!includeMaterials) return { student: { ...s } };
       const materials = [1, 2, 3].map((slot) => {
         const m = db.materials.find((x) => x.student_id === id && x.slot === slot);
         return { slot, title: m?.title || '', description: m?.description || '', links: m?.links || [],
@@ -141,6 +143,7 @@ export async function createLocalStore() {
       db.materials = db.materials.filter((m) => m.student_id !== id);
       db.students = db.students.filter((s) => s.id !== id);
       db.classroomNotes = db.classroomNotes.filter((r) => r.student_id !== id);
+      db.lessonProgress = db.lessonProgress.filter((r) => r.student_id !== id);
       save();
     },
     async linkStudent(id, email) {
@@ -185,6 +188,27 @@ export async function createLocalStore() {
       const blob = await idbDo('readonly', (st) => st.get(file.id));
       if (!blob) throw new Error('파일을 찾을 수 없습니다.');
       return URL.createObjectURL(blob);
+    },
+
+    async listLessonProgress(studentId) {
+      if (!canSeeStudent(db.students.find(s => s.id === studentId))) return [];
+      return db.lessonProgress.filter(r => r.student_id === studentId).map(r => ({ ...r }));
+    },
+    async saveLessonProgress(studentId, { id, ...fields }) {
+      needTeacher();
+      if (!db.students.some(s => s.id === studentId)) throw new Error('수업실이 없습니다. Classroom not found.');
+      const previous = id && db.lessonProgress.find(r => r.id === id && r.student_id === studentId);
+      if (id && !previous) throw new Error('진도 기록이 없습니다. Entry not found.');
+      const row = { ...fields, id: id || uid(), student_id: studentId, created_at: previous?.created_at || now() };
+      if (previous) Object.assign(previous, row);
+      else db.lessonProgress.push(row);
+      save();
+      return { ...row };
+    },
+    async deleteLessonProgress(studentId, id) {
+      needTeacher();
+      db.lessonProgress = db.lessonProgress.filter(r => r.id !== id || r.student_id !== studentId);
+      save();
     },
 
     async listClassroomNotes(studentId) {

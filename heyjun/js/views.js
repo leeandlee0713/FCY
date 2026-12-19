@@ -1,5 +1,6 @@
 import { isDialogueMaterial, materialDialogue } from './material-dialogue.js';
 import { classroomList } from './classroom-notes.js';
+import { lessonProgress } from './lesson-progress.js';
 // 화면들. 각 함수는 { title, html, mount(root) } 를 돌려준다.
 import { $, $$, esc, bi, toast, fmtDate, fmtSize, safeUrl, submitWith, LEVELS, CATEGORIES, CLASS_CATEGORIES, TOPICS } from './util.js';
 import { store } from './store.js';
@@ -243,10 +244,17 @@ export async function lessons() {
 // ── 학생 전용 수업실 ─────────────────────────────────────────────
 export async function classroom(id, query = {}) {
   if (!store.user) return forbidden(bi('학생 전용 수업실입니다. 로그인해 주세요.', 'This is a private classroom. Please log in.'));
-  const data = await store.getStudent(id);
+  const progress = query.cat === 'progress';
+  const data = await store.getStudent(id, { includeMaterials: !progress });
   if (!data) return forbidden(bi('이 수업실은 해당 학생과 강사만 볼 수 있습니다.', 'Only this student and the teacher can open this classroom.'));
   const isTeacher = store.user.role === 'teacher';
   const { student, materials } = data;
+  const head = `<span class="tag tag-lav">${bi('학생 전용', 'Private classroom')}</span><h1 style="margin-top:8px">${esc(student.name)} <span class="en" lang="en">classroom</span></h1>
+    <p>${isTeacher ? bi('이 페이지는 강사와 이 학생만 볼 수 있습니다.', 'Only you and this student can see this page.') : bi('이 페이지는 나와 강사만 볼 수 있습니다.', 'Only you and the teacher can see this page.')}</p>`;
+  if (progress) {
+    const tracker = lessonProgress(student, await store.listLessonProgress(id), isTeacher);
+    return { title: `${student.name} 수업진도`, html: page(head, tracker.html), mount: tracker.mount };
+  }
   const notes = classroomList(id, await store.listClassroomNotes(id), query, isTeacher);
   const fileById = new Map(materials.flatMap((m) => m.files).map((f) => [f.id, f]));
   const isImg = (f) => (f.mime || '').startsWith('image/');
@@ -282,8 +290,7 @@ export async function classroom(id, query = {}) {
         <button class="btn btn-ghost" type="button" data-cancel>${bi('취소', 'Cancel')}</button></div>
     </form></section>`;
 
-  const html = page(`<span class="tag tag-lav">${bi('학생 전용', 'Private classroom')}</span><h1 style="margin-top:8px">${esc(student.name)} <span class="en" lang="en">classroom</span></h1>
-    <p>${isTeacher ? bi('이 페이지는 강사와 이 학생만 볼 수 있습니다.', 'Only you and this student can see this page.') : bi('이 페이지는 나와 강사만 볼 수 있습니다.', 'Only you and the teacher can see this page.')}</p>`,
+  const html = page(head,
     ` ${notes.html}<section class="section"><h2>${bi('수업 파일·이미지·링크', 'Lesson files, images and links')}</h2><div class="stack" id="materials">${materials.map(viewCard).join('')}</div></section>`);
 
   return { title: `${student.name} 수업실`, html, mount(root) {

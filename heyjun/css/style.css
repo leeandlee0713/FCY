@@ -182,7 +182,7 @@ a.card:hover { border-color: var(--c-primary); }
 .form { display: grid; gap: var(--s2); max-width: 640px; }
 .field label, .field legend { display: block; font-weight: 650; margin-bottom: 6px; }
 .field .hint { color: var(--c-muted); font-size: var(--fs-sm); margin: 4px 0 0; }
-input[type=text], input[type=email], input[type=password], input[type=search], input[type=url], select, textarea {
+input[type=text], input[type=email], input[type=password], input[type=search], input[type=url], input[type=date], select, textarea {
   width: 100%; font: inherit; color: inherit; background: #fff; border: 1.5px solid #c9bfae;
   border-radius: var(--radius-sm); padding: 12px 14px; min-height: 48px;
 }
@@ -337,3 +337,82 @@ th { font-size: var(--fs-sm); color: var(--c-muted); font-weight: 650; }
 .dialogue-topic + .dialogue-topic { margin-top: var(--s5); }
 .dialogue-topic h4 { margin: 0 0 var(--s3); font-size: var(--fs-lg); font-weight: 650; }
 .material-dialogue .conversation-line .ko { display: block; }
+
+/* Private lesson progress */
+.classroom-filters .chip { padding-inline: 13px; }
+.progress-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: var(--s2); }
+.progress-heading h2 { margin: 0; }
+#progress-tools { gap: 10px; }
+#progress-tools select { width: auto; font-size: .96rem; }
+#progress-tools input { min-width: 0; }
+.progress-sheet { border: 1px solid var(--c-line); background: var(--c-surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.progress-sheet table { table-layout: fixed; font-size: 1rem; line-height: 1.55; }
+.progress-sheet thead { background: var(--c-sage-soft); }
+.progress-sheet thead th { color: var(--c-primary-strong); font-size: .96rem; }
+.progress-sheet th:first-child { width: 125px; }
+.progress-sheet th:nth-child(2) { width: 130px; }
+.progress-sheet th:nth-child(3) { width: 21%; }
+.progress-sheet th:nth-child(4) { width: 19%; }
+.progress-sheet th:nth-child(7) { width: 108px; }
+.progress-sheet tbody th { color: var(--c-text); font-variant-numeric: tabular-nums; font-size: .94rem; }
+.progress-sheet td, .progress-sheet th { padding: 16px 10px; }
+.progress-sheet th:first-child { padding-left: 16px; }
+.progress-sheet tbody tr:last-child > * { border-bottom: 0; }
+.progress-sheet tbody tr:hover { background: #fafaf4; }
+.progress-entry td > div { white-space: pre-wrap; }
+.progress-entry td:nth-child(3) > div { font-weight: 600; }
+.progress-entry .tag { white-space: nowrap; padding: 3px 9px; }
+.progress-entry .tag + div { margin-top: 6px; }
+.progress-blank { color: var(--c-muted); }
+.progress-label { display: none; }
+.status-done { background: var(--c-primary); color: #fff; }
+.status-not_started { background: var(--c-surface-2); color: var(--c-muted); }
+.status-review, .hw-listening { background: var(--c-lavender-soft); color: #4f437a; }
+.status-absent, .hw-reading { background: var(--c-bad-soft); color: var(--c-bad); }
+.status-late, .hw-writing { background: #fbecc5; color: #785319; }
+.hw-speaking { background: #e1edf7; color: #335f82; }
+#progress-empty { text-align: center; padding: var(--s5) var(--s2); color: var(--c-muted); }
+#progress-empty strong { display: block; color: var(--c-text); font-size: var(--fs-lg); margin-bottom: 6px; }
+
+#progress-dialog { padding: var(--s3); background: var(--c-surface); color: var(--c-text); border: 1px solid var(--c-line); width: min(720px, 95vw); max-height: 92dvh; border-radius: var(--radius); overscroll-behavior: contain; }
+#progress-dialog::backdrop { background: rgba(32, 39, 31, .45); }
+#progress-form { max-width: none; gap: 12px; }
+#progress-form h2, #progress-form .form-status { margin: 0; }
+#progress-form .field { min-width: 0; }
+#progress-form textarea { min-height: 72px; display: block; }
+#progress-form :is(input, select, textarea) { padding: 8px 12px; }
+#progress-form .btn-row { justify-content: flex-end; gap: var(--s1); }
+#entry-delete { margin-right: auto; }
+.entry-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+.entry-homework { grid-template-columns: 220px minmax(0, 1fr); }
+
+@media (max-width: 1024px) {
+  .progress-sheet { border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+  .progress-sheet table, .progress-sheet tbody { display: block; }
+  .progress-sheet thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .progress-entry, #progress-empty { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--radius); padding: var(--s2); box-shadow: var(--shadow); }
+  .progress-entry { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; margin-bottom: var(--s2); }
+  .progress-sheet .progress-entry > *, .progress-sheet .progress-entry th:first-child { padding: 0; border: 0; width: auto; }
+  .progress-entry td:nth-child(2) { text-align: right; }
+  .progress-entry td:nth-child(n+3) { grid-column: 1/-1; min-width: 0; }
+  .progress-entry td:last-child:has(button) { text-align: right; }
+  .progress-entry .progress-blank { display: none; }
+  .progress-label { display: block; color: var(--c-muted); font-weight: 600; font-size: var(--fs-sm); margin-bottom: 3px; }
+  .progress-entry time::after { content: ' KST'; font-size: .75rem; color: var(--c-muted); }
+}
+@media (max-width: 780px) {
+  .classroom-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .classroom-filters .chips { display: contents; }
+  .classroom-filters :is(.chip, .btn) {
+    flex-direction: column; justify-content: center; gap: 2px; min-height: 54px;
+    font-size: .91rem; padding: 5px 2px; line-height: 1.25; border-radius: 18px;
+  }
+}
+@media (max-width: 680px) {
+  #progress-tools input { flex-basis: 100%; font-size: 1rem; }
+  #progress-tools select { flex: 1 1 145px; min-width: 0; padding: 8px; font-size: .875rem; }
+  #progress-dialog { padding: var(--s2); }
+  .entry-pair { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #progress-form { grid-template-columns: minmax(0, 1fr); }
+  #progress-form .btn { padding-inline: 10px; font-size: .9rem; }
+}

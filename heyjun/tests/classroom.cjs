@@ -10,7 +10,7 @@ const base=process.env.HEYJUN_BASE||'http://localhost:8000/heyjun/';
   const login=async id=>{await go('login');await p.click(`[data-demo=${id}]`);await p.waitForURL(u=>u.hash==='#/');};
   const root='lessons/student-emma';
   await login('demo-teacher');await go(root);
-  assert.equal(await p.locator('#class-list .empty').count(),1);assert.equal(await p.locator('.chips .chip').count(),4);
+  assert.equal(await p.locator('#class-list .empty').count(),1);assert.equal(await p.locator('.chips .chip').count(),5);
   assert.equal(await p.locator('select').count(),0);assert.equal(await p.locator('.material').count(),3);
   const ids=[];
   for(const category of ['lesson','diary','conversation']){

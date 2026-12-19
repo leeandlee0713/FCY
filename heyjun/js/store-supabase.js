@@ -88,10 +88,11 @@ export async function createLiveStore({ url, key }) {
       const emails = ok(await sb.rpc('student_accounts')) || [];
       return rows.map((s) => ({ ...s, linked_email: emails.find((e) => e.student_id === s.id)?.email || '' }));
     },
-    async getStudent(id) {
+    async getStudent(id, { includeMaterials = true } = {}) {
       if (!user || !isId(id)) return null;
       const student = ok(await sb.from('students').select('*').eq('id', id).maybeSingle());
       if (!student) return null; // 권한이 없으면 서버가 행을 돌려주지 않는다.
+      if (!includeMaterials) return { student };
       const mats = ok(await sb.from('lesson_materials').select('*').eq('student_id', id));
       const files = ok(await sb.from('lesson_files').select('*').eq('student_id', id).order('created_at'));
       const materials = [1, 2, 3].map((slot) => {
@@ -130,6 +131,28 @@ export async function createLiveStore({ url, key }) {
     async fileUrl(file) {
       // 10분짜리 서명 주소. 권한이 없는 계정은 서버가 발급을 거절한다.
       return ok(await sb.storage.from('lesson-files').createSignedUrl(file.path, 600, { download: file.mime?.startsWith('image/') ? false : file.name })).signedUrl;
+    },
+
+    async listLessonProgress(studentId) {
+      if (!user || !isId(studentId)) return [];
+      const rows = [];
+      const size = 500;
+      for (;;) {
+        const batch = ok(await sb.from('lesson_progress').select('*').eq('student_id', studentId)
+          .order('lesson_date', { ascending: false }).order('created_at', { ascending: false }).order('id')
+          .range(rows.length, rows.length + size - 1));
+        rows.push(...batch);
+        if (batch.length < size) return rows;
+      }
+    },
+    async saveLessonProgress(studentId, { id, ...fields }) {
+      const table = sb.from('lesson_progress');
+      const result = id ? table.update(fields).eq('student_id', studentId).eq('id', id)
+        : table.insert({ ...fields, student_id: studentId });
+      return ok(await result.select().single());
+    },
+    async deleteLessonProgress(studentId, id) {
+      ok(await sb.from('lesson_progress').delete().eq('student_id', studentId).eq('id', id).select('id').single());
     },
 
     // Private classroom notes use their own RLS-protected table, never public resources.
